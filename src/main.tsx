@@ -1,0 +1,247 @@
+import { useEffect, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import type { FormEvent } from 'react';
+import { BrandMark, Icon } from './Icons';
+import { samples } from './types';
+import type { Brief, Mode, RunResult, SavedRun } from './types';
+import './styles.css';
+
+type Page = 'studio' | 'history' | 'guide';
+const nav = [
+  { id: 'studio' as const, label: 'Planning studio', icon: 'studio' },
+  { id: 'history' as const, label: 'Run history', icon: 'history' },
+  { id: 'guide' as const, label: 'Workflow guide', icon: 'guide' }
+];
+const stages = [
+  { name: 'Understand', icon: 'file', caption: 'Classify brief' },
+  { name: 'Draft', icon: 'spark', caption: 'Create plan' },
+  { name: 'Review', icon: 'target', caption: 'Check structure' },
+  { name: 'Refine', icon: 'refine', caption: 'Fix gaps if needed' },
+  { name: 'Deliver', icon: 'check', caption: 'Return plan' }
+];
+const storageKey = 'briefstudio-runs-v1';
+
+function readHistory(): SavedRun[] {
+  try {
+    const value = JSON.parse(localStorage.getItem(storageKey) || '[]');
+    return Array.isArray(value) ? value.slice(0, 20) : [];
+  } catch { return []; }
+}
+
+function Hero() {
+  return <section className="hero">
+    <div className="hero-copy">
+      <div className="hero-kicker"><span className="pulse"/> AGENT WORKSPACE</div>
+      <h1>From brief to delivery plan.</h1>
+      <p>Turn a product brief into a structured plan with a review loop.</p>
+    </div>
+    <svg className="hero-art" viewBox="0 0 340 160" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="artline" x1="0" y1="0" x2="340" y2="160" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#9eafff" stopOpacity=".12"/><stop offset="1" stopColor="#c9f679" stopOpacity=".8"/>
+        </linearGradient>
+      </defs>
+      <g stroke="url(#artline)" strokeWidth="1">
+        <path d="M-15 105 88 45l104 60 103-60 65 38M-15 120 88 60l104 60 103-60 65 38M-15 135 88 75l104 60 103-60 65 38M-15 150 88 90l104 60 103-60 65 38M-15 165 88 105l104 60 103-60 65 38"/>
+        <path d="m20 85 104 60m-77-75 104 60m-77-76 104 60m-77-76 104 60m-77-76 104 60m-77-76 104 60m-77-76 104 60m-77-76 104 60m-77-76 104 60"/>
+        <path d="m125 127 104-60m-78 75 104-60m-77 75 104-60m-77 75 104-60m-77 75 104-60"/>
+      </g>
+      <g fill="#c6f36b"><circle cx="88" cy="75" r="4"/><circle cx="192" cy="135" r="4"/><circle cx="295" cy="75" r="4"/></g>
+      <g stroke="#c6f36b" opacity=".5"><circle cx="88" cy="75" r="9"/><circle cx="192" cy="135" r="9"/><circle cx="295" cy="75" r="9"/></g>
+    </svg>
+  </section>;
+}
+
+function WorkflowStrip() {
+  return <section className="workflow-strip" aria-label="Workflow stages">
+    <div className="strip-heading"><Icon name="graph" size={17}/><span>Workflow</span></div>
+    <div className="stages">{stages.map((stage, index) => <div className="stage-wrap" key={stage.name}>
+      <div className="stage">
+        <span className={'stage-icon stage-icon-' + index}><Icon name={stage.icon} size={17}/></span>
+        <span><strong>{stage.name}</strong><small>{stage.caption}</small></span>
+      </div>
+      {index < stages.length - 1 && <span className="stage-arrow"><Icon name="arrow" size={15}/></span>}
+    </div>)}</div>
+  </section>;
+}
+
+function BriefForm({ brief, setBrief, mode, setMode, liveEnabled, busy, onRun }: {
+  brief: Brief; setBrief: (b: Brief) => void; mode: Mode; setMode: (m: Mode) => void;
+  liveEnabled: boolean; busy: boolean; onRun: (e: FormEvent) => void;
+}) {
+  const update = (key: keyof Brief, value: string) => setBrief({ ...brief, [key]: value });
+  return <section className="panel input-panel">
+    <div className="panel-heading">
+      <div><div className="eyebrow">01 / INPUT</div><h2>Project brief</h2></div>
+      <span className="heading-icon"><Icon name="file"/></span>
+    </div>
+    <p className="panel-intro">Describe what you want to build.</p>
+    <form onSubmit={onRun}>
+      <label className="field sample-field">Load a sample
+        <span className="select-wrap"><select defaultValue="" onChange={e => {
+          if (e.target.value !== '') setBrief({ ...samples[Number(e.target.value)].brief });
+          e.target.value = '';
+        }}><option value="" disabled>Choose a brief</option>
+          {samples.map((s, i) => <option key={s.label} value={i}>{s.label}</option>)}
+        </select><Icon name="chevron" size={16}/></span>
+      </label>
+      <div className="field-divider"/>
+      <label className="field">Project name
+        <input required minLength={3} maxLength={100} value={brief.title} onChange={e => update('title', e.target.value)}/>
+      </label>
+      <label className="field">Description
+        <textarea required minLength={20} maxLength={4000} rows={5} value={brief.description} onChange={e => update('description', e.target.value)}/>
+      </label>
+      <div className="field-row">
+        <label className="field">Audience
+          <input required minLength={2} maxLength={100} value={brief.audience} onChange={e => update('audience', e.target.value)}/>
+        </label>
+        <label className="field">Timeline
+          <input required minLength={2} maxLength={80} value={brief.timeline} onChange={e => update('timeline', e.target.value)}/>
+        </label>
+      </div>
+      <label className="field">Constraints <span className="optional">optional</span>
+        <input maxLength={500} value={brief.constraints} onChange={e => update('constraints', e.target.value)}/>
+      </label>
+      {liveEnabled && <label className="field">Execution mode
+        <span className="select-wrap"><select value={mode} onChange={e => setMode(e.target.value as Mode)}>
+          <option value="demo">Local demo</option><option value="live">Live LLM (API usage)</option>
+        </select><Icon name="chevron" size={16}/></span>
+      </label>}
+      <button className="primary" disabled={busy} type="submit">
+        <Icon name="spark" size={19}/>{busy ? 'Running workflow…' : 'Generate delivery plan'}<Icon name="arrow" size={18}/>
+      </button>
+      <div className="form-note"><span className="status-dot"/> {mode === 'demo' ? 'Local demo · no API key needed' : 'Live model · API usage applies'}</div>
+    </form>
+  </section>;
+}
+
+function ResultPanel({ result, busy, sample }: { result: RunResult | null; busy: boolean; sample: boolean }) {
+  const [tab, setTab] = useState<'plan' | 'trace'>('plan');
+  return <section className="panel result-panel" aria-live="polite">
+    <div className="panel-heading result-heading">
+      <div><div className="eyebrow">02 / OUTPUT</div><h2>Delivery plan</h2></div>
+      {result && <span className="badge"><span className="status-dot"/>{sample ? 'Sample run' : result.mode === 'demo' ? 'Demo run' : 'Live run'}</span>}
+    </div>
+    <div className="tabs" role="tablist" aria-label="Result views">
+      <button role="tab" aria-selected={tab === 'plan'} className={tab === 'plan' ? 'selected' : ''} onClick={() => setTab('plan')}><Icon name="layers" size={16}/> Plan</button>
+      <button role="tab" aria-selected={tab === 'trace'} className={tab === 'trace' ? 'selected' : ''} onClick={() => setTab('trace')}><Icon name="graph" size={16}/> Run trace</button>
+    </div>
+    {!result ? <div className="empty">{busy ? 'Preparing your plan…' : 'Generate a plan to see the result here.'}</div> :
+      tab === 'plan' ? <div className="result-content">
+        <div className="plan-summary"><div className="mini-label">PROJECT OVERVIEW</div>
+          <h3>{result.plan.title}</h3><p>{result.plan.summary}</p>
+        </div>
+        <div className="section-title"><h3>Milestones</h3><span>{result.plan.milestones.length} stages</span></div>
+        <div className="milestones">{result.plan.milestones.map((item, index) =>
+          <article className="milestone" key={index}>
+            <span className="number">{String(index + 1).padStart(2, '0')}</span>
+            <div><h4>{item.title}</h4><ul>{item.tasks.map((task, i) => <li key={i}>{task}</li>)}</ul>
+              {item.outcome && <div className="outcome"><Icon name="check" size={14}/><span>{item.outcome}</span></div>}
+            </div>
+          </article>)}</div>
+        <div className="risk-box"><div><Icon name="alert" size={17}/><strong>Risks to watch</strong></div>
+          <ul>{result.plan.risks.map((risk, i) => <li key={i}>{risk}</li>)}</ul>
+        </div>
+        {result.issues.length > 0 && <div className="error">Review notes: {result.issues.join(' ')}</div>}
+      </div> : <div className="result-content">
+        <div className="mini-label">EXECUTION HISTORY</div>
+        <h3 className="trace-title">Workflow trace</h3>
+        <p className="muted">The steps below were recorded during this run.</p>
+        <div className="trace-list">{result.trace.map((step, i) => <div className="trace-item" key={i}>
+          <span className="number">{String(i + 1).padStart(2, '0')}</span>
+          <div><h4>{step.name}</h4><p>{step.detail}</p></div>
+        </div>)}</div>
+      </div>}
+  </section>;
+}
+
+function App() {
+  const [page, setPage] = useState<Page>('studio');
+  const [brief, setBrief] = useState<Brief>({ ...samples[0].brief });
+  const [mode, setMode] = useState<Mode>('demo');
+  const [liveEnabled, setLiveEnabled] = useState(false);
+  const [result, setResult] = useState<RunResult | null>(null);
+  const [sample, setSample] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [history, setHistory] = useState<SavedRun[]>(readHistory);
+
+  useEffect(() => {
+    fetch('/api/config').then(r => r.json()).then(data => setLiveEnabled(Boolean(data.liveEnabled))).catch(() => {});
+    fetch('/api/run', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ brief: samples[0].brief, mode: 'demo' }) })
+      .then(async r => { if (!r.ok) throw new Error('Could not load sample. Generate a plan to try again.'); return r.json(); })
+      .then(setResult).catch(e => setError(e.message));
+  }, []);
+
+  function saveHistory(next: SavedRun[]) {
+    setHistory(next);
+    try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* Storage may be unavailable. */ }
+  }
+  async function run(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true); setError('');
+    const submitted = { ...brief };
+    try {
+      const response = await fetch('/api/run', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ brief: submitted, mode }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not generate a plan.');
+      setResult(data); setSample(false);
+      saveHistory([{ id: crypto.randomUUID(), date: new Date().toISOString(), brief: submitted, result: data }, ...history].slice(0, 20));
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not reach the server.'); }
+    finally { setBusy(false); }
+  }
+
+  return <div className="app-shell">
+    <aside className="sidebar">
+      <div className="brand"><BrandMark/><div><strong>BriefStudio</strong><small>AI planning workspace</small></div></div>
+      <div className="nav-label">WORKSPACE</div>
+      <nav>{nav.map(item => <button key={item.id} aria-label={item.label} title={item.label} aria-current={page === item.id ? 'page' : undefined} className={page === item.id ? 'active' : ''}
+        onClick={() => setPage(item.id)}><Icon name={item.icon}/><span>{item.label}</span></button>)}</nav>
+      <div className="sidebar-bottom"><div className="side-divider"/>
+        <div className="stack-mark"><Icon name="graph" size={19}/></div>
+        <div><strong>LangGraph workflow</strong><small>Planning workspace</small></div>
+      </div>
+    </aside>
+    <div className="workspace">
+      <header className="topbar"><div className="crumb">Workspace <span>/</span> <strong>{nav.find(n => n.id === page)?.label}</strong></div>
+        <div className="top-status"><span className="status-dot"/> Workspace ready</div></header>
+      <main>
+        {page === 'studio' && <>
+          <Hero/><WorkflowStrip/>
+          {error && <div role="alert" className="error">{error}</div>}
+          <div className="studio-grid">
+            <BriefForm brief={brief} setBrief={setBrief} mode={mode} setMode={setMode} liveEnabled={liveEnabled} busy={busy} onRun={run}/>
+            <ResultPanel result={result} busy={busy} sample={sample}/>
+          </div>
+        </>}
+        {page === 'history' && <section className="panel page-panel">
+          <div className="eyebrow">WORKSPACE</div><h1>Run history</h1>
+          <p className="muted">Your last 20 generated plans are saved in this browser.</p>
+          {history.length === 0 ? <div className="empty">No saved runs yet. Generate a plan in the studio to get started.</div> :
+            <><button className="secondary" onClick={() => saveHistory([])}><Icon name="trash" size={16}/> Clear history</button>
+              <div className="history-list">{history.map(item => <button key={item.id} onClick={() => {
+                setBrief(item.brief); setResult(item.result); setMode(item.result.mode === 'live' && liveEnabled ? 'live' : 'demo');
+                setSample(false); setError(''); setPage('studio');
+              }}><span><strong>{item.brief.title}</strong><small>{new Date(item.date).toLocaleString()}</small></span><Icon name="arrow"/></button>)}</div></>}
+        </section>}
+        {page === 'guide' && <section className="panel page-panel">
+          <div className="eyebrow">WORKSPACE</div><h1>Workflow guide</h1>
+          <p className="muted">LangGraph passes the brief through these steps. A review can send the plan back for one revision.</p>
+          <div className="trace-list">{stages.map((s, i) => <div className="trace-item" key={s.name}>
+            <span className="number">{String(i + 1).padStart(2, '0')}</span><div><h4>{s.name}</h4>
+              <p>{['Classify the brief into a planning category.', 'Create milestones and tasks using the selected mode.',
+                'Check for three milestones, tasks, outcomes and risks.', 'Fill gaps when the review finds issues. The workflow retries once.',
+                'Return the plan and recorded steps for human review.'][i]}</p></div>
+          </div>)}</div>
+          <button className="secondary" onClick={() => setPage('studio')}>Back to studio <Icon name="arrow" size={16}/></button>
+        </section>}
+      </main>
+    </div>
+  </div>;
+}
+
+createRoot(document.getElementById('root')!).render(<App/>);
