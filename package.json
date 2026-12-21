@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "node --env-file-if-exists=.env server/index.mjs",
     "build": "tsc --noEmit && vite build",
+    "test": "node --test",
     "start": "node --env-file-if-exists=.env server/index.mjs --production"
   },
   "dependencies": {
