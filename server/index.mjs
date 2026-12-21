@@ -16,7 +16,9 @@ const Request = z.object({
     description: z.string().trim().min(20).max(4000),
     audience: z.string().trim().min(2).max(100),
     timeline: z.string().trim().min(2).max(80),
-    constraints: z.string().trim().max(500).default('')
+    constraints: z.string().trim().max(500).default(''),
+    teamSize: z.number().int().min(1).max(50).optional(),
+    priority: z.enum(['balanced', 'speed', 'quality']).optional()
   }),
   mode: z.enum(['demo', 'live']).default('demo')
 });

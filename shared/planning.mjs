@@ -1,4 +1,5 @@
 import { Annotation, StateGraph, START, END } from '@langchain/langgraph';
+import { deliveryDetails } from './delivery.mjs';
 
 export const guides = {
   product: ['Map the user journey', 'Build the core experience', 'Pilot and measure adoption'],
@@ -126,6 +127,7 @@ export async function runPlanningWorkflow(brief, mode = 'demo', modelPlan) {
   const result = await workflow.invoke({ brief, mode, trace: [], issues: [], revisions: 0 }, { recursionLimit: 12 });
   return {
     plan: result.plan, trace: result.trace, issues: result.issues,
-    category: result.category, mode: result.mode
+    category: result.category, mode: result.mode,
+    delivery: deliveryDetails(brief, result.plan)
   };
 }
