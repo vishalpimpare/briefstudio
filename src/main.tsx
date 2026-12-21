@@ -6,11 +6,14 @@ import { samples } from './types';
 import type { Brief, Mode, RunResult, SavedRun } from './types';
 import { browserDemo, downloadPlan, generatePlan, getConfig } from './api';
 import { DeliveryDetails } from './DeliveryDetails';
+import { TemplatesPage } from './TemplatesPage';
+import { templates } from '../shared/templates.mjs';
 import './styles.css';
 
-type Page = 'studio' | 'history' | 'guide';
+type Page = 'studio' | 'templates' | 'history' | 'guide';
 const nav = [
   { id: 'studio' as const, label: 'Planning studio', icon: 'studio' },
+  { id: 'templates' as const, label: 'Template library', icon: 'layers' },
   { id: 'history' as const, label: 'Run history', icon: 'history' },
   { id: 'guide' as const, label: 'Workflow guide', icon: 'guide' }
 ];
@@ -71,7 +74,9 @@ function BriefForm({ brief, setBrief, mode, setMode, liveEnabled, busy, onRun }:
   brief: Brief; setBrief: (b: Brief) => void; mode: Mode; setMode: (m: Mode) => void;
   liveEnabled: boolean; busy: boolean; onRun: (e: FormEvent) => void;
 }) {
-  const update = (key: keyof Brief, value: string) => setBrief({ ...brief, [key]: value });
+  const update = (key: keyof Brief, value: string) => setBrief({
+    ...brief, [key]: value, ...((key === 'title' || key === 'description') ? { templateId: undefined } : {})
+  });
   return <section className="panel input-panel">
     <div className="panel-heading">
       <div><div className="eyebrow">01 / INPUT</div><h2>Project brief</h2></div>
@@ -105,6 +110,24 @@ function BriefForm({ brief, setBrief, mode, setMode, liveEnabled, busy, onRun }:
       <label className="field">Constraints <span className="optional">optional</span>
         <input maxLength={500} value={brief.constraints} onChange={e => update('constraints', e.target.value)}/>
       </label>
+      <label className="field">Planning template
+        <select value={brief.templateId || ''} onChange={e => setBrief({ ...brief, templateId: e.target.value || undefined })}>
+          <option value="">Automatic from brief</option>
+          {templates.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+        </select>
+        <small className="muted">Choose a template for suggested milestones or let the brief guide the plan.</small>
+      </label>
+      <div className="field-row">
+        <label className="field">Team size
+          <input type="number" min={1} max={50} required value={brief.teamSize ?? 2}
+            onChange={e => setBrief({ ...brief, teamSize: Number(e.target.value) })}/>
+        </label>
+        <label className="field">Priority
+          <select value={brief.priority || 'balanced'} onChange={e => setBrief({ ...brief, priority: e.target.value as Brief['priority'] })}>
+            <option value="balanced">Balanced</option><option value="speed">Speed</option><option value="quality">Quality</option>
+          </select>
+        </label>
+      </div>
       {liveEnabled && <label className="field">Execution mode
         <span className="select-wrap"><select value={mode} onChange={e => setMode(e.target.value as Mode)}>
           <option value="demo">Local demo</option><option value="live">Live LLM (API usage)</option>
@@ -227,6 +250,9 @@ function App() {
             <ResultPanel result={result} busy={busy} sample={sample}/>
           </div>
         </>}
+        {page === 'templates' && <TemplatesPage hidden={[]} onUse={selected => {
+          setBrief(selected); setPage('studio'); setError('');
+        }}/>}
         {page === 'history' && <section className="panel page-panel">
           <div className="eyebrow">WORKSPACE</div><h1>Run history</h1>
           <p className="muted">Your last 20 generated plans are saved in this browser.</p>

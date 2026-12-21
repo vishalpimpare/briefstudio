@@ -1,5 +1,6 @@
 import { Annotation, StateGraph, START, END } from '@langchain/langgraph';
 import { deliveryDetails } from './delivery.mjs';
+import { findTemplate } from './templates.mjs';
 
 export const guides = {
   product: ['Map the user journey', 'Build the core experience', 'Pilot and measure adoption'],
@@ -51,12 +52,13 @@ function categoryFor(brief) {
 }
 
 function demoDraft(brief, category) {
+  const template = findTemplate(brief.templateId);
   return {
     title: brief.title,
     summary: 'A delivery plan for ' + brief.title + ', focused on ' + brief.audience + '. ' +
       brief.description + ' Timeline: ' + brief.timeline + '.' +
       (brief.constraints ? ' Constraints: ' + brief.constraints + '.' : ''),
-    milestones: guides[category].map((title, index) => ({
+    milestones: template ? template.milestones.map(item => ({ ...item, outcome: '' })) : guides[category].map((title, index) => ({
       title, tasks: demoSteps[category][index].tasks, outcome: ''
     })),
     risks: ['Scope may exceed the available timeline. Confirm priorities before implementation.']
@@ -89,7 +91,7 @@ const State = Annotation.Root({
 export async function runPlanningWorkflow(brief, mode = 'demo', modelPlan) {
   const workflow = new StateGraph(State)
     .addNode('understand', state => {
-      const category = categoryFor(state.brief);
+      const category = findTemplate(state.brief.templateId)?.category || categoryFor(state.brief);
       return event(state, 'Understand', 'Classified the brief as ' + category + '.', { category });
     })
     .addNode('draft', async state => {
@@ -106,7 +108,7 @@ export async function runPlanningWorkflow(brief, mode = 'demo', modelPlan) {
       const plan = state.mode === 'live'
         ? await modelPlan(state.brief, state.category, state.plan, state.issues)
         : { ...state.plan, milestones: state.plan.milestones.map((item, index) => ({
-          ...item, outcome: demoSteps[state.category][index].outcome
+          ...item, outcome: findTemplate(state.brief.templateId)?.milestones[index].outcome || demoSteps[state.category][index].outcome
         })) };
       return event(state, 'Refine', 'Revised the plan using review feedback.', {
         plan, revisions: state.revisions + 1
