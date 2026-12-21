@@ -7,6 +7,7 @@ import type { Brief, Mode, RunResult, SavedRun } from './types';
 import { browserDemo, downloadPlan, generatePlan, getConfig } from './api';
 import { DeliveryDetails } from './DeliveryDetails';
 import { TemplatesPage } from './TemplatesPage';
+import { hasSeenTour, WorkspaceTour } from './WorkspaceTour';
 import { templates } from '../shared/templates.mjs';
 import './styles.css';
 
@@ -183,6 +184,7 @@ function ResultPanel({ result, busy, sample }: { result: RunResult | null; busy:
 }
 
 function App() {
+  const [tourOpen, setTourOpen] = useState(() => !hasSeenTour());
   const [page, setPage] = useState<Page>('studio');
   const [brief, setBrief] = useState<Brief>({ ...samples[0].brief });
   const [mode, setMode] = useState<Mode>('demo');
@@ -240,7 +242,8 @@ function App() {
     </aside>
     <div className="workspace">
       <header className="topbar"><div className="crumb">Workspace <span>/</span> <strong>{nav.find(n => n.id === page)?.label}</strong></div>
-        <div className="top-status"><span className="status-dot"/> {browserDemo ? 'Browser demo' : 'Local workspace'}</div></header>
+        <div className="top-actions"><button className="tour-trigger" onClick={() => setTourOpen(true)}><Icon name="guide" size={16}/> Take a tour</button>
+          <div className="top-status"><span className="status-dot"/> {browserDemo ? 'Browser demo' : 'Local workspace'}</div></div></header>
       <main>
         {page === 'studio' && <>
           <Hero/><WorkflowStrip/>
@@ -281,6 +284,7 @@ function App() {
         </section>}
       </main>
     </div>
+    {tourOpen && <WorkspaceTour onClose={() => setTourOpen(false)}/>}
   </div>;
 }
 
