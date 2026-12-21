@@ -24,8 +24,8 @@ const guides = {
 
 const demoSteps = {
   product: [
-    { tasks: ['Map the onboarding steps for the target audience', 'Agree on the first release scope'], outcome: 'The owner approves a documented user journey.' },
-    { tasks: ['Build the main self-service screens', 'Connect the screens to the required data'], outcome: 'The core journey can be completed in a pilot.' },
+    { tasks: ['Map the main user journey for the target audience', 'Agree on the first release scope'], outcome: 'The owner approves a documented user journey.' },
+    { tasks: ['Build the core screens for the agreed journey', 'Connect the screens to the required data'], outcome: 'The core journey can be completed in a pilot.' },
     { tasks: ['Invite a small pilot group', 'Record feedback and prioritize fixes'], outcome: 'Pilot feedback and next actions are documented.' }
   ],
   analytics: [
@@ -55,11 +55,24 @@ const guideTool = tool(
 );
 
 function categoryFor(brief) {
-  const text = (brief.title + ' ' + brief.description).toLowerCase();
-  if (/analytics|report|metric|dashboard/.test(text)) return 'analytics';
-  if (/operation|process|inventory|workflow/.test(text)) return 'operations';
-  if (/portal|app|customer|product|onboarding/.test(text)) return 'product';
-  return 'general';
+  // Give title matches more weight than description matches. In a tie,
+  // operational terms such as inventory take priority over dashboard.
+  const signals = {
+    operations: [/\binventory\b/i, /\boperations?\b/i, /\bprocess(?:es)?\b/i, /\bworkflows?\b/i, /\bwarehouse\b/i],
+    analytics: [/\banalytics\b/i, /\breport(?:s|ing)?\b/i, /\bmetrics?\b/i, /\bdashboards?\b/i],
+    product: [/\bportals?\b/i, /\bapps?\b/i, /\bcustomers?\b/i, /\bproducts?\b/i, /\bonboarding\b/i]
+  };
+  let best = 'general';
+  let bestScore = 0;
+  for (const [category, patterns] of Object.entries(signals)) {
+    const score = patterns.reduce((total, pattern) => total +
+      (pattern.test(brief.title) ? 3 : 0) + (pattern.test(brief.description) ? 1 : 0), 0);
+    if (score > bestScore) {
+      best = category;
+      bestScore = score;
+    }
+  }
+  return best;
 }
 
 function demoDraft(brief, category) {

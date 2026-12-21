@@ -8,6 +8,8 @@ The graph classifies the brief, drafts a plan and checks its structure. If the r
 
 Demo mode runs locally with deterministic templates. It does not call a model and does not require an API key. The example deliberately leaves outcomes blank in the draft so the refinement path is visible.
 
+Demo categories use keyword matches in the title and description. Title matches carry more weight. When scores tie, operations takes priority over analytics, followed by product. This helps an inventory dashboard use an operations plan. The rules are a starting point and can still misclassify mixed briefs.
+
 ## Run locally
 
 Install Node.js 22.12 or newer and open a terminal in this folder.
