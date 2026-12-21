@@ -8,15 +8,18 @@ import { browserDemo, downloadPlan, generatePlan, getConfig } from './api';
 import { DeliveryDetails } from './DeliveryDetails';
 import { TemplatesPage } from './TemplatesPage';
 import { hasSeenTour, WorkspaceTour } from './WorkspaceTour';
+import { RolePortal } from './RolePortal';
 import { templates } from '../shared/templates.mjs';
 import './styles.css';
 
-type Page = 'studio' | 'templates' | 'history' | 'guide';
+type Page = 'studio' | 'templates' | 'history' | 'guide' | 'admin' | 'client';
 const nav = [
   { id: 'studio' as const, label: 'Planning studio', icon: 'studio' },
   { id: 'templates' as const, label: 'Template library', icon: 'layers' },
   { id: 'history' as const, label: 'Run history', icon: 'history' },
-  { id: 'guide' as const, label: 'Workflow guide', icon: 'guide' }
+  { id: 'guide' as const, label: 'Workflow guide', icon: 'guide' },
+  { id: 'admin' as const, label: 'Admin portal', icon: 'graph' },
+  { id: 'client' as const, label: 'Client portal', icon: 'studio' }
 ];
 const stages = [
   { name: 'Understand', icon: 'file', caption: 'Classify brief' },
@@ -31,6 +34,13 @@ function readHistory(): SavedRun[] {
   try {
     const value = JSON.parse(localStorage.getItem(storageKey) || '[]');
     return Array.isArray(value) ? value.slice(0, 20) : [];
+  } catch { return []; }
+}
+
+function readHidden(): string[] {
+  try {
+    const ids = JSON.parse(localStorage.getItem('briefstudio-hidden-v1') || '[]');
+    return Array.isArray(ids) ? [...new Set(ids.filter((id: string) => templates.some(t => t.id === id)))] : [];
   } catch { return []; }
 }
 
@@ -71,9 +81,9 @@ function WorkflowStrip() {
   </section>;
 }
 
-function BriefForm({ brief, setBrief, mode, setMode, liveEnabled, busy, onRun }: {
+function BriefForm({ brief, setBrief, mode, setMode, liveEnabled, busy, onRun, hidden }: {
   brief: Brief; setBrief: (b: Brief) => void; mode: Mode; setMode: (m: Mode) => void;
-  liveEnabled: boolean; busy: boolean; onRun: (e: FormEvent) => void;
+  liveEnabled: boolean; busy: boolean; onRun: (e: FormEvent) => void; hidden: string[];
 }) {
   const update = (key: keyof Brief, value: string) => setBrief({
     ...brief, [key]: value, ...((key === 'title' || key === 'description') ? { templateId: undefined } : {})
@@ -114,7 +124,7 @@ function BriefForm({ brief, setBrief, mode, setMode, liveEnabled, busy, onRun }:
       <label className="field">Planning template
         <select value={brief.templateId || ''} onChange={e => setBrief({ ...brief, templateId: e.target.value || undefined })}>
           <option value="">Automatic from brief</option>
-          {templates.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+          {templates.filter(t => !hidden.includes(t.id) || t.id === brief.templateId).map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
         </select>
         <small className="muted">Choose a template for suggested milestones or let the brief guide the plan.</small>
       </label>
@@ -194,6 +204,7 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [history, setHistory] = useState<SavedRun[]>(readHistory);
+  const [hidden, setHiddenState] = useState<string[]>(readHidden);
   const historyRef = useRef(history);
   const requestVersion = useRef(0);
   const [removedHistory, setRemovedHistory] = useState<SavedRun[] | null>(null);
@@ -211,6 +222,19 @@ function App() {
     historyRef.current = next;
     setHistory(next);
     try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* Storage may be unavailable. */ }
+  }
+  function saveHidden(next: string[]) {
+    setHiddenState(next);
+    try { localStorage.setItem('briefstudio-hidden-v1', JSON.stringify(next)); } catch { /* Storage may be unavailable. */ }
+  }
+  function useTemplate(selected: Brief) {
+    ++requestVersion.current;
+    setBrief(selected); setResult(null); setSample(false); setPage('studio'); setError('');
+  }
+  function openRun(item: SavedRun) {
+    ++requestVersion.current;
+    setBrief(item.brief); setResult(item.result); setMode(item.result.mode === 'live' && liveEnabled ? 'live' : 'demo');
+    setSample(false); setError(''); setPage('studio');
   }
   async function run(e: FormEvent) {
     e.preventDefault();
@@ -249,13 +273,14 @@ function App() {
           <Hero/><WorkflowStrip/>
           {error && <div role="alert" className="error">{error}</div>}
           <div className="studio-grid">
-            <BriefForm brief={brief} setBrief={setBrief} mode={mode} setMode={setMode} liveEnabled={liveEnabled} busy={busy} onRun={run}/>
+            <BriefForm brief={brief} setBrief={setBrief} mode={mode} setMode={setMode} liveEnabled={liveEnabled} busy={busy} onRun={run} hidden={hidden}/>
             <ResultPanel result={result} busy={busy} sample={sample}/>
           </div>
         </>}
-        {page === 'templates' && <TemplatesPage hidden={[]} onUse={selected => {
-          setBrief(selected); setPage('studio'); setError('');
-        }}/>}
+        {page === 'templates' && <TemplatesPage hidden={hidden} onUse={useTemplate}/>}
+        {(page === 'admin' || page === 'client') && <RolePortal key={page} role={page}
+          hidden={hidden} setHidden={saveHidden} history={history} onUse={useTemplate}
+          onOpen={openRun} onLibrary={() => setPage('templates')}/>}
         {page === 'history' && <section className="panel page-panel">
           <div className="eyebrow">WORKSPACE</div><h1>Run history</h1>
           <p className="muted">Your last 20 generated plans are saved in this browser.</p>
@@ -266,9 +291,7 @@ function App() {
           {history.length === 0 ? <div className="empty">No saved runs yet. Generate a plan in the studio to get started.</div> :
             <><button className="secondary" onClick={() => { setRemovedHistory(historyRef.current); saveHistory([]); }}><Icon name="trash" size={16}/> Clear history</button>
               <div className="history-list">{history.map(item => <button key={item.id} onClick={() => {
-                ++requestVersion.current;
-                setBrief(item.brief); setResult(item.result); setMode(item.result.mode === 'live' && liveEnabled ? 'live' : 'demo');
-                setSample(false); setError(''); setPage('studio');
+                openRun(item);
               }}><span><strong>{item.brief.title}</strong><small>{new Date(item.date).toLocaleString()}</small></span><Icon name="arrow"/></button>)}</div></>}
         </section>}
         {page === 'guide' && <section className="panel page-panel">
