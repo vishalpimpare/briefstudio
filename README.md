@@ -2,6 +2,10 @@
 
 BriefStudio is a visual workspace for turning a product brief into a delivery plan. It shows the milestones, tasks, outcomes, risks and the steps taken by a LangGraph workflow.
 
+## Try the browser demo
+
+The GitHub Pages site runs the demo graph in your browser. You can edit a brief, generate a plan, inspect its trace, export Markdown and save recent runs in browser storage. The public demo uses templates and does not call an LLM. Live LLM mode requires the Node server described below.
+
 ## What makes it an agentic project?
 
 The graph classifies the brief, drafts a plan and checks its structure. If the review finds gaps, the graph routes the plan through one refinement and checks again. It then returns the plan and the execution trace. In live mode a LangChain agent can call a local planning guide tool and produce structured output. The review is a set of rules and does not judge whether the plan is factually correct.
@@ -54,7 +58,13 @@ The server serves the built interface at http://localhost:3000. Set `PORT` to ch
 | `src/types.ts` | Frontend data types and sample briefs |
 | `server/index.mjs` | Express server and API routes |
 | `server/workflow.mjs` | LangGraph nodes, review routing, LangChain agent and guide tool |
+| `shared/planning.mjs` | Graph and demo logic shared by the browser and server |
+| `src/api.ts` | Selects the browser demo or server and exports plans |
 | `vite.config.ts` | Vite and React configuration |
+
+## GitHub Pages deployment
+
+The workflow in `.github/workflows/pages.yml` builds the browser demo and deploys it when changes reach `main`. In repository Settings, Pages must use GitHub Actions as its source. The expected project URL is https://vishalpimpare.github.io/briefstudio/ once deployment succeeds.
 
 ## Learn the flow
 
