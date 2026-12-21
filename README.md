@@ -4,7 +4,11 @@ BriefStudio is a visual workspace for turning a product brief into a delivery pl
 
 ## Try the browser demo
 
-The GitHub Pages site runs the demo graph in your browser. You can edit a brief, generate a plan, inspect its trace, export Markdown and save recent runs in browser storage. The public demo uses templates and does not call an LLM. Live LLM mode requires the Node server described below.
+The GitHub Pages site runs the demo graph in your browser. Browse eight templates, edit a brief, choose a team size and priority, generate a plan, inspect its trace, export Markdown and save recent runs in browser storage. The public demo uses templates and does not call an LLM. Live LLM mode requires the Node server described below.
+
+The first visit opens a guided tour. Use **Take a tour** to replay it. Separate admin and client demo entry pages show different workspace views. The admin view can change template visibility in the current browser. These views do not authenticate users or restrict access and are intended for portfolio demonstrations only.
+
+The delivery schedule allocates working days across three phases and reserves 20% of estimated team capacity for review and delays. Weeks use five working days and months use approximately twenty. Owners, dependencies, acceptance criteria and customer next steps are provided for review. These are planning assumptions, and actual effort and dates must be confirmed with the team.
 
 ## What makes it an agentic project?
 
@@ -55,6 +59,13 @@ The server serves the built interface at http://localhost:3000. Set `PORT` to ch
 | `src/main.tsx` | React screens, brief form, results and browser history |
 | `src/styles.css` | Responsive layout and visual design |
 | `src/Icons.tsx` | Shared SVG icons and brand mark |
+| `public/favicon.svg` | BriefStudio browser tab icon |
+| `src/TemplatesPage.tsx` | Searchable template library |
+| `src/WorkspaceTour.tsx` | Guided tour and replay |
+| `src/RolePortal.tsx` | Separate demo portal views |
+| `src/DeliveryDetails.tsx` | Schedule, assumptions and next steps |
+| `shared/templates.mjs` | Curated project templates |
+| `shared/delivery.mjs` | Working day and capacity estimates |
 | `src/types.ts` | Frontend data types and sample briefs |
 | `server/index.mjs` | Express server and API routes |
 | `server/workflow.mjs` | LangGraph nodes, review routing, LangChain agent and guide tool |

@@ -265,3 +265,107 @@ ul { padding-left: 17px; margin: 5px 0 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; }
 }
+
+/* Library, portals and guided tour */
+.top-actions, .tour-trigger, .template-top, .template-meta, .portal-heading,
+.tour-header, .tour-actions, .phase-top { display: flex; align-items: center; gap: 10px; }
+.top-actions { gap: 18px; }
+.tour-trigger, .tour-skip {
+  border: 1px solid #ddd8ef; color: #51439b; background: #f7f5ff;
+  border-radius: 9px; padding: 8px 11px; font-size: 12px; font-weight: 650;
+}
+.collection-page { max-width: 1160px; margin: 0 auto; }
+.collection-page > h1, .portal-heading h1, .portal-entry h1 {
+  font-size: clamp(30px, 3.2vw, 44px); letter-spacing: -1.8px; line-height: 1.15; margin: 5px 0 9px;
+}
+.library-filters {
+  display: grid; grid-template-columns: minmax(180px, 1fr) minmax(140px, 230px);
+  gap: 14px; background: #fff; border: 1px solid var(--line); border-radius: 15px;
+  padding: 16px; margin: 22px 0 16px;
+}
+.template-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 15px; }
+.template-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+  background: #fff; border: 1px solid #e2dfea; border-radius: 17px; padding: 20px;
+  box-shadow: 0 5px 18px #28233d09;
+}
+.template-top { width: 100%; justify-content: space-between; }
+.template-icon, .portal-symbol, .tour-icon {
+  display: grid; place-items: center; color: #5943bd; background: #eeebff;
+  width: 42px; height: 42px; border-radius: 12px;
+}
+.category-tag { text-transform: capitalize; font-size: 11px; font-weight: 700; color: #51439b; background: #f1edff; padding: 5px 9px; border-radius: 20px; }
+.template-card h2 { font-size: 20px; letter-spacing: -.6px; }
+.template-card p, .template-meta, .portal-entry p, .tour-dialog p { color: var(--muted); line-height: 1.55; font-size: 14px; }
+.template-meta { font-size: 12px; margin-top: auto; }
+.template-card .secondary { margin-top: 5px; }
+.portal-entry { max-width: 560px; margin: 6vh auto; padding: clamp(22px, 4vw, 42px); }
+.portal-symbol, .tour-icon { width: 54px; height: 54px; margin-bottom: 18px; }
+.portal-entry .primary { margin: 22px 0 12px; }
+.portal-entry small { color: var(--muted); line-height: 1.5; display: block; }
+.portal-heading { justify-content: space-between; flex-wrap: wrap; }
+.portal-stats, .capacity-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0; }
+.portal-stats > div, .capacity-strip > div { border: 1px solid #ded9f1; border-radius: 12px; background: #f8f6ff; padding: 13px; }
+.portal-stats strong, .portal-stats span, .capacity-strip strong, .capacity-strip small { display: block; }
+.portal-stats strong, .capacity-strip strong { font-size: 23px; color: #4936a4; }
+.portal-stats span, .capacity-strip small { font-size: 11px; color: var(--muted); }
+.settings-list { display: grid; gap: 8px; margin: 16px 0; }
+.settings-list label, .settings-list button {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left;
+  background: white; border: 1px solid var(--line); border-radius: 12px; padding: 13px 15px; color: var(--ink);
+}
+.settings-list small { display: block; color: var(--muted); margin-top: 3px; }
+.settings-list input { width: 18px; height: 18px; accent-color: var(--accent); }
+.portal-subtitle { font-size: 19px; margin-top: 22px; }
+.tour-dialog {
+  width: min(460px, calc(100% - 28px)); border: 1px solid #ded9ef; border-radius: 20px;
+  color: var(--ink); padding: 24px; box-shadow: 0 24px 70px #17132e42;
+}
+.tour-dialog::backdrop { background: #18182d8c; }
+.tour-header, .tour-actions { justify-content: space-between; }
+.tour-icon { margin: 18px 0; }
+.tour-progress { display: flex; gap: 5px; margin: 0 0 12px; }
+.tour-progress span { height: 4px; flex: 1; border-radius: 5px; background: #e6e3ef; }
+.tour-progress .filled { background: #6852d4; }
+.tour-dialog h2 { font-size: 25px; letter-spacing: -.8px; margin-bottom: 8px; }
+.tour-actions { margin-top: 22px; }
+.tour-actions > span { color: var(--muted); font-size: 12px; }
+.tour-actions > div { display: flex; gap: 8px; }
+.tour-actions .primary svg, .portal-entry .primary svg { margin: 0; }
+.delivery-details { margin-top: 18px; }
+.capacity-strip small { font-weight: 700; letter-spacing: .6px; }
+.phase-list { display: grid; gap: 9px; }
+.phase-card, .detail-disclosure { background: #fff; border: 1px solid var(--line); border-radius: 11px; padding: 13px; }
+.phase-top small, .phase-card dl, .detail-disclosure li { font-size: 12px; line-height: 1.55; color: var(--muted); }
+.phase-top h4 { font-size: 14px; }
+.phase-card dl { display: grid; grid-template-columns: 76px 1fr; gap: 4px 8px; margin: 10px 0 0; }
+.phase-card dt { font-weight: 700; color: #45516a; }
+.phase-card dd { margin: 0; }
+.detail-disclosure { margin-top: 10px; }
+.detail-disclosure summary { cursor: pointer; color: #51439b; font-size: 13px; font-weight: 700; }
+.detail-disclosure h4 { margin-top: 12px; font-size: 13px; }
+.field small { display: block; margin-top: 5px; font-weight: 400; }
+
+@media (min-width: 761px) and (max-width: 1100px) {
+  .studio-grid { grid-template-columns: minmax(270px, .9fr) minmax(320px, 1.1fr); }
+  .workflow-strip .stage small { display: none; }
+  .workflow-strip .stage-arrow { display: none; }
+}
+@media (max-width: 970px) {
+  .app-shell { display: block; }
+  .sidebar { position: static; width: 100%; height: auto; min-height: 0; padding: 12px 16px; align-items: stretch; }
+  .brand { padding: 0 0 10px; }
+  .brand > div { display: block; }
+  .sidebar nav { display: flex; flex-wrap: wrap; width: 100%; gap: 4px; }
+  .sidebar nav button { justify-content: flex-start; padding: 8px 10px; font-size: 12px; gap: 6px; }
+  .sidebar nav button span { display: inline; }
+  .sidebar nav button.active::after { display: none; }
+}
+@media (max-width: 760px) {
+  .sidebar { flex-direction: column; }
+  .top-actions { gap: 8px; }
+  .library-filters { grid-template-columns: 1fr; }
+  .template-grid { grid-template-columns: 1fr; }
+  .phase-card dl { grid-template-columns: 1fr; }
+  .phase-card dd { margin-bottom: 5px; }
+}
