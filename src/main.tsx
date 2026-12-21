@@ -5,6 +5,7 @@ import { BrandMark, Icon } from './Icons';
 import { samples } from './types';
 import type { Brief, Mode, RunResult, SavedRun } from './types';
 import { browserDemo, downloadPlan, generatePlan, getConfig } from './api';
+import { DeliveryDetails } from './DeliveryDetails';
 import './styles.css';
 
 type Page = 'studio' | 'history' | 'guide';
@@ -142,8 +143,9 @@ function ResultPanel({ result, busy, sample }: { result: RunResult | null; busy:
             </div>
           </article>)}</div>
         <div className="risk-box"><div><Icon name="alert" size={17}/><strong>Risks to watch</strong></div>
-          <ul>{result.plan.risks.map((risk, i) => <li key={i}>{risk}</li>)}</ul>
+          <ul>{(result.delivery?.risks || result.plan.risks).map((risk, i) => <li key={i}>{risk}</li>)}</ul>
         </div>
+        {result.delivery && <DeliveryDetails delivery={result.delivery}/>}
         {result.issues.length > 0 && <div className="error">Review notes: {result.issues.join(' ')}</div>}
       </div> : <div className="result-content">
         <div className="mini-label">EXECUTION HISTORY</div>

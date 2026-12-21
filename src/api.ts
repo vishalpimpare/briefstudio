@@ -32,7 +32,16 @@ export function downloadPlan(result: RunResult) {
       '### ' + (i + 1) + '. ' + item.title, '',
       ...item.tasks.map(task => '- ' + task), '', 'Outcome: ' + item.outcome, ''
     ]),
-    '## Risks', '', ...plan.risks.map(risk => '- ' + risk), ''
+    '## Risks', '', ...(result.delivery?.risks || plan.risks).map(risk => '- ' + risk), '',
+    ...(result.delivery ? [
+      '## Delivery schedule', '',
+      ...result.delivery.phases.flatMap(phase => [
+        '### ' + phase.name, '', phase.window + ' · ' + phase.owner,
+        'Dependency — ' + phase.dependency, 'Acceptance — ' + phase.acceptance, ''
+      ]),
+      '## Assumptions', '', ...result.delivery.assumptions.map(item => '- ' + item), '',
+      '## Next steps', '', ...result.delivery.nextSteps.map(item => '- ' + item)
+    ] : [])
   ].join('\n');
   const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown;charset=utf-8' }));
   const link = document.createElement('a');

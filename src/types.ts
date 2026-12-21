@@ -4,6 +4,8 @@ export type Brief = {
   audience: string;
   timeline: string;
   constraints: string;
+  teamSize?: number;
+  priority?: 'balanced' | 'speed' | 'quality';
 };
 export type Mode = 'demo' | 'live';
 export type RunResult = {
@@ -17,6 +19,17 @@ export type RunResult = {
   issues: string[];
   category: string;
   mode: Mode;
+  delivery?: {
+    workingDays: number | null;
+    capacity: number | null;
+    phases: {
+      name: string; window: string; allocation: number | null; owner: string;
+      dependency: string; acceptance: string; actions: string[];
+    }[];
+    assumptions: string[];
+    risks: string[];
+    nextSteps: string[];
+  };
 };
 export type SavedRun = { id: string; date: string; brief: Brief; result: RunResult };
 
