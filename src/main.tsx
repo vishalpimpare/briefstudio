@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { FormEvent } from 'react';
 import { BrandMark, Icon } from './Icons';
 import { samples } from './types';
 import type { Brief, Mode, RunResult, SavedRun } from './types';
+import { browserDemo, downloadPlan, generatePlan, getConfig } from './api';
 import './styles.css';
 
 type Page = 'studio' | 'history' | 'guide';
@@ -75,13 +76,13 @@ function BriefForm({ brief, setBrief, mode, setMode, liveEnabled, busy, onRun }:
       <div><div className="eyebrow">01 / INPUT</div><h2>Project brief</h2></div>
       <span className="heading-icon"><Icon name="file"/></span>
     </div>
-    <p className="panel-intro">Describe what you want to build.</p>
+    <p className="panel-intro">Start with a sample or describe your own project.</p>
     <form onSubmit={onRun}>
-      <label className="field sample-field">Load a sample
+      <label className="field sample-field">Example briefs
         <span className="select-wrap"><select defaultValue="" onChange={e => {
           if (e.target.value !== '') setBrief({ ...samples[Number(e.target.value)].brief });
           e.target.value = '';
-        }}><option value="" disabled>Choose a brief</option>
+        }}><option value="" disabled>Choose an example</option>
           {samples.map((s, i) => <option key={s.label} value={i}>{s.label}</option>)}
         </select><Icon name="chevron" size={16}/></span>
       </label>
@@ -111,7 +112,7 @@ function BriefForm({ brief, setBrief, mode, setMode, liveEnabled, busy, onRun }:
       <button className="primary" disabled={busy} type="submit">
         <Icon name="spark" size={19}/>{busy ? 'Running workflow…' : 'Generate delivery plan'}<Icon name="arrow" size={18}/>
       </button>
-      <div className="form-note"><span className="status-dot"/> {mode === 'demo' ? 'Local demo · no API key needed' : 'Live model · API usage applies'}</div>
+      <div className="form-note"><span className="status-dot"/> {mode === 'demo' ? 'Demo mode · no API key needed' : 'Live model · API usage applies'}</div>
     </form>
   </section>;
 }
@@ -123,10 +124,10 @@ function ResultPanel({ result, busy, sample }: { result: RunResult | null; busy:
       <div><div className="eyebrow">02 / OUTPUT</div><h2>Delivery plan</h2></div>
       {result && <span className="badge"><span className="status-dot"/>{sample ? 'Sample run' : result.mode === 'demo' ? 'Demo run' : 'Live run'}</span>}
     </div>
-    <div className="tabs" role="tablist" aria-label="Result views">
+    <div className="result-toolbar"><div className="tabs" role="tablist" aria-label="Result views">
       <button role="tab" aria-selected={tab === 'plan'} className={tab === 'plan' ? 'selected' : ''} onClick={() => setTab('plan')}><Icon name="layers" size={16}/> Plan</button>
       <button role="tab" aria-selected={tab === 'trace'} className={tab === 'trace' ? 'selected' : ''} onClick={() => setTab('trace')}><Icon name="graph" size={16}/> Run trace</button>
-    </div>
+    </div>{result && <button className="export-button" onClick={() => downloadPlan(result)}><Icon name="file" size={15}/> Export</button>}</div>
     {!result ? <div className="empty">{busy ? 'Preparing your plan…' : 'Generate a plan to see the result here.'}</div> :
       tab === 'plan' ? <div className="result-content">
         <div className="plan-summary"><div className="mini-label">PROJECT OVERVIEW</div>
@@ -166,32 +167,38 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [history, setHistory] = useState<SavedRun[]>(readHistory);
+  const historyRef = useRef(history);
+  const requestVersion = useRef(0);
+  const [removedHistory, setRemovedHistory] = useState<SavedRun[] | null>(null);
 
   useEffect(() => {
-    fetch('/api/config').then(r => r.json()).then(data => setLiveEnabled(Boolean(data.liveEnabled))).catch(() => {});
-    fetch('/api/run', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ brief: samples[0].brief, mode: 'demo' }) })
-      .then(async r => { if (!r.ok) throw new Error('Could not load sample. Generate a plan to try again.'); return r.json(); })
-      .then(setResult).catch(e => setError(e.message));
+    let active = true;
+    getConfig().then(data => { if (active) setLiveEnabled(data.liveEnabled); }).catch(() => {});
+    generatePlan(samples[0].brief, 'demo')
+      .then(data => { if (active && requestVersion.current === 0) setResult(data); })
+      .catch(e => { if (active && requestVersion.current === 0) setError(e.message); });
+    return () => { active = false; };
   }, []);
 
   function saveHistory(next: SavedRun[]) {
+    historyRef.current = next;
     setHistory(next);
     try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* Storage may be unavailable. */ }
   }
   async function run(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
+    const version = ++requestVersion.current;
     setBusy(true); setError('');
     const submitted = { ...brief };
     try {
-      const response = await fetch('/api/run', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ brief: submitted, mode }) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Could not generate a plan.');
-      setResult(data); setSample(false);
-      saveHistory([{ id: crypto.randomUUID(), date: new Date().toISOString(), brief: submitted, result: data }, ...history].slice(0, 20));
-    } catch (err) { setError(err instanceof Error ? err.message : 'Could not reach the server.'); }
+      const data = await generatePlan(submitted, mode);
+      if (version === requestVersion.current) { setResult(data); setSample(false); }
+      setRemovedHistory(null);
+      saveHistory([{ id: crypto.randomUUID(), date: new Date().toISOString(), brief: submitted, result: data }, ...historyRef.current].slice(0, 20));
+    } catch (err) {
+      if (version === requestVersion.current) setError(err instanceof Error ? err.message : 'Could not reach the server.');
+    }
     finally { setBusy(false); }
   }
 
@@ -208,7 +215,7 @@ function App() {
     </aside>
     <div className="workspace">
       <header className="topbar"><div className="crumb">Workspace <span>/</span> <strong>{nav.find(n => n.id === page)?.label}</strong></div>
-        <div className="top-status"><span className="status-dot"/> Workspace ready</div></header>
+        <div className="top-status"><span className="status-dot"/> {browserDemo ? 'Browser demo' : 'Local workspace'}</div></header>
       <main>
         {page === 'studio' && <>
           <Hero/><WorkflowStrip/>
@@ -221,9 +228,14 @@ function App() {
         {page === 'history' && <section className="panel page-panel">
           <div className="eyebrow">WORKSPACE</div><h1>Run history</h1>
           <p className="muted">Your last 20 generated plans are saved in this browser.</p>
+          {removedHistory && <div className="undo-banner" role="status">History cleared.
+            <button onClick={() => { saveHistory(removedHistory); setRemovedHistory(null); }}>Undo</button>
+            <button className="dismiss" onClick={() => setRemovedHistory(null)} aria-label="Dismiss undo">Dismiss</button>
+          </div>}
           {history.length === 0 ? <div className="empty">No saved runs yet. Generate a plan in the studio to get started.</div> :
-            <><button className="secondary" onClick={() => saveHistory([])}><Icon name="trash" size={16}/> Clear history</button>
+            <><button className="secondary" onClick={() => { setRemovedHistory(historyRef.current); saveHistory([]); }}><Icon name="trash" size={16}/> Clear history</button>
               <div className="history-list">{history.map(item => <button key={item.id} onClick={() => {
+                ++requestVersion.current;
                 setBrief(item.brief); setResult(item.result); setMode(item.result.mode === 'live' && liveEnabled ? 'live' : 'demo');
                 setSample(false); setError(''); setPage('studio');
               }}><span><strong>{item.brief.title}</strong><small>{new Date(item.date).toLocaleString()}</small></span><Icon name="arrow"/></button>)}</div></>}
