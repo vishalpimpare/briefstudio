@@ -8,6 +8,8 @@ The GitHub Pages site runs the demo graph in your browser. Browse eight template
 
 The first visit opens a guided tour. Use **Take a tour** to replay it. Separate admin and client demo entry pages show different workspace views. The admin view can change template visibility in the current browser. These views do not authenticate users or restrict access and are intended for portfolio demonstrations only.
 
+Workspace pages have shareable addresses such as [Template library](https://vishalpimpare.github.io/briefstudio/#templates), [Admin demo entry](https://vishalpimpare.github.io/briefstudio/#admin) and [Client demo entry](https://vishalpimpare.github.io/briefstudio/#client). Browser back and forward navigation works between pages.
+
 The delivery schedule allocates working days across three phases and reserves 20% of estimated team capacity for review and delays. Weeks use five working days and months use approximately twenty. Owners, dependencies, acceptance criteria and customer next steps are provided for review. These are planning assumptions, and actual effort and dates must be confirmed with the team.
 
 ## What makes it an agentic project?

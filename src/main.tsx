@@ -21,6 +21,10 @@ const nav = [
   { id: 'admin' as const, label: 'Admin portal', icon: 'graph' },
   { id: 'client' as const, label: 'Client portal', icon: 'studio' }
 ];
+function pageFromAddress(): Page {
+  const id = window.location.hash.slice(1);
+  return nav.find(item => item.id === id)?.id || 'studio';
+}
 const stages = [
   { name: 'Understand', icon: 'file', caption: 'Classify brief' },
   { name: 'Draft', icon: 'spark', caption: 'Create plan' },
@@ -195,7 +199,12 @@ function ResultPanel({ result, busy, sample }: { result: RunResult | null; busy:
 
 function App() {
   const [tourOpen, setTourOpen] = useState(() => !hasSeenTour());
-  const [page, setPage] = useState<Page>('studio');
+  const [page, setPageState] = useState<Page>(pageFromAddress);
+  function setPage(next: Page) {
+    setPageState(next);
+    if (window.location.hash !== '#' + next) window.location.hash = next;
+    window.scrollTo(0, 0);
+  }
   const [brief, setBrief] = useState<Brief>({ ...samples[0].brief });
   const [mode, setMode] = useState<Mode>('demo');
   const [liveEnabled, setLiveEnabled] = useState(false);
@@ -208,6 +217,12 @@ function App() {
   const historyRef = useRef(history);
   const requestVersion = useRef(0);
   const [removedHistory, setRemovedHistory] = useState<SavedRun[] | null>(null);
+
+  useEffect(() => {
+    const syncPage = () => { setPageState(pageFromAddress()); window.scrollTo(0, 0); };
+    window.addEventListener('hashchange', syncPage);
+    return () => window.removeEventListener('hashchange', syncPage);
+  }, []);
 
   useEffect(() => {
     let active = true;
