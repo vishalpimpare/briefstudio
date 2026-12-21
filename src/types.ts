@@ -6,6 +6,7 @@ export type Brief = {
   constraints: string;
   teamSize?: number;
   priority?: 'balanced' | 'speed' | 'quality';
+  templateId?: string;
 };
 export type Mode = 'demo' | 'live';
 export type RunResult = {

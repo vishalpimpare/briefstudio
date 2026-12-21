@@ -18,7 +18,8 @@ const Request = z.object({
     timeline: z.string().trim().min(2).max(80),
     constraints: z.string().trim().max(500).default(''),
     teamSize: z.number().int().min(1).max(50).optional(),
-    priority: z.enum(['balanced', 'speed', 'quality']).optional()
+    priority: z.enum(['balanced', 'speed', 'quality']).optional(),
+    templateId: z.string().max(40).optional()
   }),
   mode: z.enum(['demo', 'live']).default('demo')
 });
