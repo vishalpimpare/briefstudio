@@ -8,7 +8,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const production = process.argv.includes('--production');
 const liveEnabled = process.env.ENABLE_LIVE_MODEL === 'true' && Boolean(process.env.OPENAI_API_KEY);
 const app = express();
-app.use(express.json({ limit: '24kb' }));
+app.use(express.json({ limit: '128kb' }));
 
 const Request = z.object({
   brief: z.object({
@@ -21,6 +21,11 @@ const Request = z.object({
     priority: z.enum(['balanced', 'speed', 'quality']).optional(),
     templateId: z.string().max(40).optional()
   }),
+  documents: z.array(z.object({
+    id: z.string().min(1).max(80),
+    title: z.string().trim().min(3).max(100),
+    text: z.string().trim().min(20).max(6000)
+  })).max(5).default([]),
   mode: z.enum(['demo', 'live']).default('demo')
 });
 
@@ -31,7 +36,7 @@ app.post('/api/run', async (req, res) => {
   if (parsed.data.mode === 'live' && !liveEnabled)
     return res.status(400).json({ error: 'Live mode is not enabled on this server.' });
   try {
-    res.json(await runWorkflow(parsed.data.brief, parsed.data.mode));
+    res.json(await runWorkflow(parsed.data.brief, parsed.data.mode, parsed.data.documents));
   } catch (error) {
     console.error('Workflow failed:', error.message);
     res.status(502).json({ error: 'The workflow could not finish. Check the server terminal and try again.' });

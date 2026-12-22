@@ -3,19 +3,21 @@ import { createRoot } from 'react-dom/client';
 import type { FormEvent } from 'react';
 import { BrandMark, Icon } from './Icons';
 import { samples } from './types';
-import type { Brief, Mode, RunResult, SavedRun } from './types';
+import type { Brief, Mode, RunResult, SavedRun, ReferenceDocument } from './types';
 import { browserDemo, downloadPlan, generatePlan, getConfig } from './api';
 import { DeliveryDetails } from './DeliveryDetails';
 import { TemplatesPage } from './TemplatesPage';
 import { hasSeenTour, WorkspaceTour } from './WorkspaceTour';
 import { RolePortal } from './RolePortal';
+import { KnowledgePage } from './KnowledgePage';
 import { templates } from '../shared/templates.mjs';
 import './styles.css';
 
-type Page = 'studio' | 'templates' | 'history' | 'guide' | 'admin' | 'client';
+type Page = 'studio' | 'templates' | 'knowledge' | 'history' | 'guide' | 'admin' | 'client';
 const nav = [
   { id: 'studio' as const, label: 'Planning studio', icon: 'studio' },
   { id: 'templates' as const, label: 'Template library', icon: 'layers' },
+  { id: 'knowledge' as const, label: 'Knowledge library', icon: 'file' },
   { id: 'history' as const, label: 'Run history', icon: 'history' },
   { id: 'guide' as const, label: 'Workflow guide', icon: 'guide' },
   { id: 'admin' as const, label: 'Admin portal', icon: 'graph' },
@@ -27,6 +29,7 @@ function pageFromAddress(): Page {
 }
 const stages = [
   { name: 'Understand', icon: 'file', caption: 'Classify brief' },
+  { name: 'Retrieve', icon: 'layers', caption: 'Find references' },
   { name: 'Draft', icon: 'spark', caption: 'Create plan' },
   { name: 'Review', icon: 'target', caption: 'Check structure' },
   { name: 'Refine', icon: 'refine', caption: 'Fix gaps if needed' },
@@ -45,6 +48,15 @@ function readHidden(): string[] {
   try {
     const ids = JSON.parse(localStorage.getItem('briefstudio-hidden-v1') || '[]');
     return Array.isArray(ids) ? [...new Set(ids.filter((id: string) => templates.some(t => t.id === id)))] : [];
+  } catch { return []; }
+}
+
+function readDocuments(): ReferenceDocument[] {
+  try {
+    const value = JSON.parse(localStorage.getItem('briefstudio-documents-v1') || '[]');
+    return Array.isArray(value) ? value.filter(d => d && typeof d.id === 'string' &&
+      d.id.startsWith('custom-') && typeof d.title === 'string' && d.title.length >= 3 && d.title.length <= 100 &&
+      typeof d.text === 'string' && d.text.length >= 20 && d.text.length <= 6000).slice(0, 5) : [];
   } catch { return []; }
 }
 
@@ -183,6 +195,12 @@ function ResultPanel({ result, busy, sample }: { result: RunResult | null; busy:
         <div className="risk-box"><div><Icon name="alert" size={17}/><strong>Risks to watch</strong></div>
           <ul>{(result.delivery?.risks || result.plan.risks).map((risk, i) => <li key={i}>{risk}</li>)}</ul>
         </div>
+        <section className="source-panel">
+          <div className="section-title"><h3>Retrieved references</h3><span>{result.sources?.length || 0} excerpts</span></div>
+          {result.sources?.length ? result.sources.map(source => <details className="reference-card" key={source.id}>
+            <summary>[{source.id}] {source.title} · excerpt {source.chunk}</summary><p>{source.text}</p>
+          </details>) : <p className="muted">No matching references were found for this brief.</p>}
+        </section>
         {result.delivery && <DeliveryDetails delivery={result.delivery}/>}
         {result.issues.length > 0 && <div className="error">Review notes: {result.issues.join(' ')}</div>}
       </div> : <div className="result-content">
@@ -214,6 +232,7 @@ function App() {
   const [error, setError] = useState('');
   const [history, setHistory] = useState<SavedRun[]>(readHistory);
   const [hidden, setHiddenState] = useState<string[]>(readHidden);
+  const [documents, setDocuments] = useState<ReferenceDocument[]>(readDocuments);
   const historyRef = useRef(history);
   const requestVersion = useRef(0);
   const [removedHistory, setRemovedHistory] = useState<SavedRun[] | null>(null);
@@ -242,6 +261,10 @@ function App() {
     setHiddenState(next);
     try { localStorage.setItem('briefstudio-hidden-v1', JSON.stringify(next)); } catch { /* Storage may be unavailable. */ }
   }
+  function saveDocuments(next: ReferenceDocument[]) {
+    setDocuments(next);
+    try { localStorage.setItem('briefstudio-documents-v1', JSON.stringify(next)); } catch { setError('Browser storage is unavailable. References will last for this session.'); }
+  }
   function useTemplate(selected: Brief) {
     ++requestVersion.current;
     setBrief(selected); setResult(null); setSample(false); setPage('studio'); setError('');
@@ -258,7 +281,7 @@ function App() {
     setBusy(true); setError('');
     const submitted = { ...brief };
     try {
-      const data = await generatePlan(submitted, mode);
+      const data = await generatePlan(submitted, mode, documents);
       if (version === requestVersion.current) { setResult(data); setSample(false); }
       setRemovedHistory(null);
       saveHistory([{ id: crypto.randomUUID(), date: new Date().toISOString(), brief: submitted, result: data }, ...historyRef.current].slice(0, 20));
@@ -293,6 +316,7 @@ function App() {
           </div>
         </>}
         {page === 'templates' && <TemplatesPage hidden={hidden} onUse={useTemplate}/>}
+        {page === 'knowledge' && <KnowledgePage documents={documents} onChange={saveDocuments}/>}
         {(page === 'admin' || page === 'client') && <RolePortal key={page} role={page}
           hidden={hidden} setHidden={saveHidden} history={history} onUse={useTemplate}
           onOpen={openRun} onLibrary={() => setPage('templates')}/>}
@@ -314,7 +338,7 @@ function App() {
           <p className="muted">LangGraph passes the brief through these steps. A review can send the plan back for one revision.</p>
           <div className="trace-list">{stages.map((s, i) => <div className="trace-item" key={s.name}>
             <span className="number">{String(i + 1).padStart(2, '0')}</span><div><h4>{s.name}</h4>
-              <p>{['Classify the brief into a planning category.', 'Create milestones and tasks using the selected mode.',
+              <p>{['Classify the brief into a planning category.', 'Find relevant excerpts from the knowledge library.', 'Create milestones and tasks using the selected mode.',
                 'Check for three milestones, tasks, outcomes and risks.', 'Fill gaps when the review finds issues. The workflow retries once.',
                 'Return the plan and recorded steps for human review.'][i]}</p></div>
           </div>)}</div>

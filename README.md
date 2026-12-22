@@ -10,6 +10,16 @@ The first visit opens a guided tour. Use **Take a tour** to replay it. Separate 
 
 Workspace pages have shareable addresses such as [Template library](https://vishalpimpare.github.io/briefstudio/#templates), [Admin demo entry](https://vishalpimpare.github.io/briefstudio/#admin) and [Client demo entry](https://vishalpimpare.github.io/briefstudio/#client). Browser back and forward navigation works between pages.
 
+## Retrieval augmented generation
+
+Open the [Knowledge library](https://vishalpimpare.github.io/briefstudio/#knowledge) to browse six example notes or add up to five custom references. Paste text or load a .txt or .md file of up to 6,000 characters. Custom references are saved in the current browser. Review them before saving and avoid private customer data.
+
+When you generate a plan, the Retrieve step splits notes into overlapping chunks and ranks them by matching words in the brief. It returns up to three excerpts. The plan shows the retrieved text and source IDs, and the Markdown export includes them. No match is also a valid result.
+
+The GitHub Pages demo uses deterministic templates and adds a reference review task. It does not call an LLM. In local live mode, the server receives the reference documents, retrieves excerpts and passes them to the LangChain model during drafting and refinement. The model is asked to cite the source IDs it uses. Review its claims and citations before sharing a plan. Retrieval uses keyword matching, so it can miss related concepts or return imperfect matches. There is no embedding model or vector database.
+
+To try it, add a note with terms from a project brief, generate the plan, then open **Retrieved references** or **Run trace**. Run `npm test` for the retrieval and planning checks.
+
 The delivery schedule allocates working days across three phases and reserves 20% of estimated team capacity for review and delays. Weeks use five working days and months use approximately twenty. Owners, dependencies, acceptance criteria and customer next steps are provided for review. These are planning assumptions, and actual effort and dates must be confirmed with the team.
 
 ## What makes it an agentic project?
@@ -68,6 +78,8 @@ The server serves the built interface at http://localhost:3000. Set `PORT` to ch
 | `src/DeliveryDetails.tsx` | Schedule, assumptions and next steps |
 | `shared/templates.mjs` | Curated project templates |
 | `shared/delivery.mjs` | Working day and capacity estimates |
+| `shared/retrieval.mjs` | Example notes, chunking and keyword retrieval |
+| `src/KnowledgePage.tsx` | Browser reference library |
 | `src/types.ts` | Frontend data types and sample briefs |
 | `server/index.mjs` | Express server and API routes |
 | `server/workflow.mjs` | LangGraph nodes, review routing, LangChain agent and guide tool |
@@ -83,7 +95,7 @@ The workflow in `.github/workflows/pages.yml` builds the browser demo and deploy
 
 1. The browser sends a brief to `POST /api/run`.
 2. The server validates the fields and invokes the graph.
-3. Understand selects a category. Draft uses a template or the live agent.
+3. Understand selects a category. Retrieve finds relevant reference excerpts. Draft uses a template or the live agent with those excerpts.
 4. Review checks the number of milestones and the presence of tasks, outcomes and risks.
 5. A failed review routes to Refine once. Deliver returns the plan, issues and trace.
 6. React displays the result and stores explicitly generated runs in local browser storage.

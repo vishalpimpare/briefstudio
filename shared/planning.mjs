@@ -1,6 +1,7 @@
 import { Annotation, StateGraph, START, END } from '@langchain/langgraph';
 import { deliveryDetails } from './delivery.mjs';
 import { findTemplate } from './templates.mjs';
+import { retrieveReferences } from './retrieval.mjs';
 
 export const guides = {
   product: ['Map the user journey', 'Build the core experience', 'Pilot and measure adoption'],
@@ -84,20 +85,29 @@ function event(state, name, detail, extra = {}) {
 
 const State = Annotation.Root({
   brief: Annotation(), mode: Annotation(), category: Annotation(), plan: Annotation(),
-  issues: Annotation(), revisions: Annotation(), trace: Annotation()
+  issues: Annotation(), revisions: Annotation(), trace: Annotation(), sources: Annotation()
 });
 
 // The server supplies modelPlan for live runs. The Pages demo uses the same graph locally.
-export async function runPlanningWorkflow(brief, mode = 'demo', modelPlan) {
+export async function runPlanningWorkflow(brief, mode = 'demo', modelPlan, documents = []) {
   const workflow = new StateGraph(State)
     .addNode('understand', state => {
       const category = findTemplate(state.brief.templateId)?.category || categoryFor(state.brief);
       return event(state, 'Understand', 'Classified the brief as ' + category + '.', { category });
     })
+    .addNode('retrieve', state => {
+      const sources = retrieveReferences(state.brief, documents);
+      return event(state, 'Retrieve', sources.length
+        ? 'Found ' + sources.length + ' relevant reference excerpts.' : 'No matching references found.', { sources });
+    })
     .addNode('draft', async state => {
       const plan = state.mode === 'live'
-        ? await modelPlan(state.brief, state.category, null, [])
+        ? await modelPlan(state.brief, state.category, null, [], state.sources)
         : demoDraft(state.brief, state.category);
+      if (state.mode === 'demo' && state.sources.length) {
+        const source = state.sources[0];
+        plan.milestones[0].tasks = [...plan.milestones[0].tasks, 'Review ' + source.title + ' [' + source.id + '] with the owner.'];
+      }
       return event(state, 'Draft', 'Created a first delivery plan.', { plan });
     })
     .addNode('review', state => {
@@ -106,7 +116,7 @@ export async function runPlanningWorkflow(brief, mode = 'demo', modelPlan) {
     })
     .addNode('refine', async state => {
       const plan = state.mode === 'live'
-        ? await modelPlan(state.brief, state.category, state.plan, state.issues)
+        ? await modelPlan(state.brief, state.category, state.plan, state.issues, state.sources)
         : { ...state.plan, milestones: state.plan.milestones.map((item, index) => ({
           ...item, outcome: findTemplate(state.brief.templateId)?.milestones[index].outcome || demoSteps[state.category][index].outcome
         })) };
@@ -117,7 +127,8 @@ export async function runPlanningWorkflow(brief, mode = 'demo', modelPlan) {
     .addNode('deliver', state => event(state, 'Deliver',
       state.issues.length ? 'Plan delivered with review notes.' : 'Plan is ready for human review.'))
     .addEdge(START, 'understand')
-    .addEdge('understand', 'draft')
+    .addEdge('understand', 'retrieve')
+    .addEdge('retrieve', 'draft')
     .addEdge('draft', 'review')
     .addConditionalEdges('review', state =>
       state.issues.length && state.revisions < 1 ? 'refine' : 'deliver',
@@ -126,10 +137,10 @@ export async function runPlanningWorkflow(brief, mode = 'demo', modelPlan) {
     .addEdge('deliver', END)
     .compile();
 
-  const result = await workflow.invoke({ brief, mode, trace: [], issues: [], revisions: 0 }, { recursionLimit: 12 });
+  const result = await workflow.invoke({ brief, mode, trace: [], issues: [], revisions: 0, sources: [] }, { recursionLimit: 12 });
   return {
     plan: result.plan, trace: result.trace, issues: result.issues,
-    category: result.category, mode: result.mode,
+    category: result.category, mode: result.mode, sources: result.sources,
     delivery: deliveryDetails(brief, result.plan)
   };
 }
