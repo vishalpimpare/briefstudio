@@ -1,4 +1,4 @@
-import type { Brief, Mode, RunResult } from './types';
+import type { Brief, Mode, RunResult, ReferenceDocument } from './types';
 
 export const browserDemo = import.meta.env.VITE_BROWSER_DEMO === 'true';
 
@@ -9,15 +9,15 @@ export async function getConfig(): Promise<{ liveEnabled: boolean }> {
   return response.json();
 }
 
-export async function generatePlan(brief: Brief, mode: Mode): Promise<RunResult> {
+export async function generatePlan(brief: Brief, mode: Mode, documents: ReferenceDocument[] = []): Promise<RunResult> {
   if (browserDemo) {
     if (mode !== 'demo') throw new Error('Live mode requires the local server.');
     const { runPlanningWorkflow } = await import('../shared/planning.mjs');
-    return runPlanningWorkflow(brief);
+    return runPlanningWorkflow(brief, 'demo', undefined, documents);
   }
   const response = await fetch('/api/run', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ brief, mode })
+    body: JSON.stringify({ brief, mode, documents })
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || 'Could not generate a plan.');
@@ -33,6 +33,8 @@ export function downloadPlan(result: RunResult) {
       ...item.tasks.map(task => '- ' + task), '', 'Outcome: ' + item.outcome, ''
     ]),
     '## Risks', '', ...(result.delivery?.risks || plan.risks).map(risk => '- ' + risk), '',
+    ...(result.sources?.length ? ['## Retrieved references', '', ...result.sources.flatMap(source =>
+      ['### [' + source.id + '] ' + source.title, '', source.text, ''])] : []),
     ...(result.delivery ? [
       '## Delivery schedule', '',
       ...result.delivery.phases.flatMap(phase => [

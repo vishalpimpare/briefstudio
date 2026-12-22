@@ -9,6 +9,8 @@ export type Brief = {
   templateId?: string;
 };
 export type Mode = 'demo' | 'live';
+export type ReferenceDocument = { id: string; title: string; text: string };
+export type RetrievedSource = ReferenceDocument & { documentId: string; chunk: number; score: number };
 export type RunResult = {
   plan: {
     title: string;
@@ -20,6 +22,7 @@ export type RunResult = {
   issues: string[];
   category: string;
   mode: Mode;
+  sources?: RetrievedSource[];
   delivery?: {
     workingDays: number | null;
     capacity: number | null;
