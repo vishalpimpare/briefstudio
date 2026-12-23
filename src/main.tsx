@@ -60,12 +60,16 @@ function readDocuments(): ReferenceDocument[] {
   } catch { return []; }
 }
 
-function Hero() {
+function Hero({ onNavigate }: { onNavigate: (page: Page) => void }) {
   return <section className="hero">
     <div className="hero-copy">
       <div className="hero-kicker"><span className="pulse"/> AGENT WORKSPACE</div>
       <h1>From brief to delivery plan.</h1>
       <p>Turn a product brief into a structured plan with a review loop.</p>
+      <div className="hero-actions">
+        <button className="hero-action" onClick={() => onNavigate('templates')}><Icon name="layers" size={16}/> Browse templates <Icon name="arrow" size={15}/></button>
+        <button className="hero-action secondary-action" onClick={() => onNavigate('knowledge')}><Icon name="file" size={16}/> Knowledge library</button>
+      </div>
     </div>
     <svg className="hero-art" viewBox="0 0 340 160" fill="none" aria-hidden="true">
       <defs>
@@ -86,7 +90,7 @@ function Hero() {
 
 function WorkflowStrip() {
   return <section className="workflow-strip" aria-label="Workflow stages">
-    <div className="strip-heading"><Icon name="graph" size={17}/><span>Workflow</span></div>
+    <div className="strip-heading"><Icon name="graph" size={17}/><span>Workflow</span><span className="step-count">{stages.length} steps</span></div>
     <div className="stages">{stages.map((stage, index) => <div className="stage-wrap" key={stage.name}>
       <div className="stage">
         <span className={'stage-icon stage-icon-' + index}><Icon name={stage.icon} size={17}/></span>
@@ -170,7 +174,10 @@ function BriefForm({ brief, setBrief, mode, setMode, liveEnabled, busy, onRun, h
 
 function ResultPanel({ result, busy, sample }: { result: RunResult | null; busy: boolean; sample: boolean }) {
   const [tab, setTab] = useState<'plan' | 'trace'>('plan');
-  return <section className="panel result-panel" aria-live="polite">
+  function jumpTo(section: string) {
+    document.getElementById(section)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  return <section className="panel result-panel" id="plan-result" aria-live="polite">
     <div className="panel-heading result-heading">
       <div><div className="eyebrow">02 / OUTPUT</div><h2>Delivery plan</h2></div>
       {result && <span className="badge"><span className="status-dot"/>{sample ? 'Sample run' : result.mode === 'demo' ? 'Demo run' : 'Live run'}</span>}
@@ -181,7 +188,13 @@ function ResultPanel({ result, busy, sample }: { result: RunResult | null; busy:
     </div>{result && <button className="export-button" onClick={() => downloadPlan(result)}><Icon name="file" size={15}/> Export</button>}</div>
     {!result ? <div className="empty">{busy ? 'Preparing your plan…' : 'Generate a plan to see the result here.'}</div> :
       tab === 'plan' ? <div className="result-content">
-        <div className="plan-summary"><div className="mini-label">PROJECT OVERVIEW</div>
+        <div className="result-jumps" aria-label="Jump to plan section">
+          <span>Jump to</span>
+          <button onClick={() => jumpTo('plan-overview')}>Overview</button>
+          {result.delivery && <button onClick={() => jumpTo('plan-schedule')}>Schedule</button>}
+          <button onClick={() => jumpTo('plan-sources')}>References</button>
+        </div>
+        <div className="plan-summary" id="plan-overview"><div className="mini-label">PROJECT OVERVIEW</div>
           <h3>{result.plan.title}</h3><p>{result.plan.summary}</p>
         </div>
         <div className="section-title"><h3>Milestones</h3><span>{result.plan.milestones.length} stages</span></div>
@@ -195,13 +208,13 @@ function ResultPanel({ result, busy, sample }: { result: RunResult | null; busy:
         <div className="risk-box"><div><Icon name="alert" size={17}/><strong>Risks to watch</strong></div>
           <ul>{(result.delivery?.risks || result.plan.risks).map((risk, i) => <li key={i}>{risk}</li>)}</ul>
         </div>
-        <section className="source-panel">
+        <section className="source-panel" id="plan-sources">
           <div className="section-title"><h3>Retrieved references</h3><span>{result.sources?.length || 0} excerpts</span></div>
           {result.sources?.length ? result.sources.map(source => <details className="reference-card" key={source.id}>
             <summary>[{source.id}] {source.title} · excerpt {source.chunk}</summary><p>{source.text}</p>
           </details>) : <p className="muted">No matching references were found for this brief.</p>}
         </section>
-        {result.delivery && <DeliveryDetails delivery={result.delivery}/>}
+        {result.delivery && <div id="plan-schedule"><DeliveryDetails delivery={result.delivery}/></div>}
         {result.issues.length > 0 && <div className="error">Review notes: {result.issues.join(' ')}</div>}
       </div> : <div className="result-content">
         <div className="mini-label">EXECUTION HISTORY</div>
@@ -217,9 +230,11 @@ function ResultPanel({ result, busy, sample }: { result: RunResult | null; busy:
 
 function App() {
   const [tourOpen, setTourOpen] = useState(() => !hasSeenTour());
+  const [menuOpen, setMenuOpen] = useState(false);
   const [page, setPageState] = useState<Page>(pageFromAddress);
   function setPage(next: Page) {
     setPageState(next);
+    setMenuOpen(false);
     if (window.location.hash !== '#' + next) window.location.hash = next;
     window.scrollTo(0, 0);
   }
@@ -238,7 +253,7 @@ function App() {
   const [removedHistory, setRemovedHistory] = useState<SavedRun[] | null>(null);
 
   useEffect(() => {
-    const syncPage = () => { setPageState(pageFromAddress()); window.scrollTo(0, 0); };
+    const syncPage = () => { setPageState(pageFromAddress()); setMenuOpen(false); window.scrollTo(0, 0); };
     window.addEventListener('hashchange', syncPage);
     return () => window.removeEventListener('hashchange', syncPage);
   }, []);
@@ -282,7 +297,11 @@ function App() {
     const submitted = { ...brief };
     try {
       const data = await generatePlan(submitted, mode, documents);
-      if (version === requestVersion.current) { setResult(data); setSample(false); }
+      if (version === requestVersion.current) {
+        setResult(data); setSample(false);
+        if (window.matchMedia('(max-width: 760px)').matches)
+          requestAnimationFrame(() => document.getElementById('plan-result')?.scrollIntoView({ behavior: 'smooth' }));
+      }
       setRemovedHistory(null);
       saveHistory([{ id: crypto.randomUUID(), date: new Date().toISOString(), brief: submitted, result: data }, ...historyRef.current].slice(0, 20));
     } catch (err) {
@@ -293,9 +312,12 @@ function App() {
 
   return <div className="app-shell">
     <aside className="sidebar">
-      <div className="brand"><BrandMark/><div><strong>BriefStudio</strong><small>AI planning workspace</small></div></div>
+      <div className="sidebar-header"><div className="brand"><BrandMark/><div><strong>BriefStudio</strong><small>AI planning workspace</small></div></div>
+        <button className="menu-toggle" aria-expanded={menuOpen} aria-controls="workspace-nav" onClick={() => setMenuOpen(!menuOpen)}>
+          <Icon name={menuOpen ? 'check' : 'layers'} size={17}/> {menuOpen ? 'Close menu' : 'Menu'}
+        </button></div>
       <div className="nav-label">WORKSPACE</div>
-      <nav>{nav.map(item => <button key={item.id} aria-label={item.label} title={item.label} aria-current={page === item.id ? 'page' : undefined} className={page === item.id ? 'active' : ''}
+      <nav id="workspace-nav" className={menuOpen ? 'menu-open' : ''}>{nav.map(item => <button key={item.id} aria-label={item.label} title={item.label} aria-current={page === item.id ? 'page' : undefined} className={page === item.id ? 'active' : ''}
         onClick={() => setPage(item.id)}><Icon name={item.icon}/><span>{item.label}</span></button>)}</nav>
       <div className="sidebar-bottom"><div className="side-divider"/>
         <div className="stack-mark"><Icon name="graph" size={19}/></div>
@@ -308,7 +330,7 @@ function App() {
           <div className="top-status"><span className="status-dot"/> {browserDemo ? 'Browser demo' : 'Local workspace'}</div></div></header>
       <main>
         {page === 'studio' && <>
-          <Hero/><WorkflowStrip/>
+          <Hero onNavigate={setPage}/><WorkflowStrip/>
           {error && <div role="alert" className="error">{error}</div>}
           <div className="studio-grid">
             <BriefForm brief={brief} setBrief={setBrief} mode={mode} setMode={setMode} liveEnabled={liveEnabled} busy={busy} onRun={run} hidden={hidden}/>
