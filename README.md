@@ -16,7 +16,7 @@ Open the [Knowledge library](https://vishalpimpare.github.io/briefstudio/#knowle
 
 When you generate a plan, the Retrieve step splits notes into overlapping chunks and ranks them by matching words in the brief. It returns up to three excerpts. The plan shows the retrieved text and source IDs, and the Markdown export includes them. No match is also a valid result.
 
-The GitHub Pages demo uses deterministic templates and adds a reference review task. It does not call an LLM. In local live mode, the server receives the reference documents, retrieves excerpts and passes them to the LangChain model during drafting and refinement. The model is asked to cite the source IDs it uses. Review its claims and citations before sharing a plan. Retrieval uses keyword matching, so it can miss related concepts or return imperfect matches. There is no embedding model or vector database.
+The GitHub Pages demo uses deterministic templates and adds a reference review task. It does not call an LLM. In local live mode, the server receives the reference documents, retrieves excerpts and passes them to the LangChain model during drafting and refinement. The model is asked to cite the source IDs it uses. Each displayed reference shows the words that matched the brief so you can judge why it was selected. Review model claims and citations before sharing a plan. Retrieval uses keyword matching and ignores very common terms, so it can miss related concepts or return imperfect matches. There is no embedding model or vector database.
 
 To try it, add a note with terms from a project brief, generate the plan, then open **Retrieved references** or **Run trace**. Run `npm test` for the retrieval and planning checks.
 

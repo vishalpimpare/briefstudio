@@ -25,6 +25,17 @@ test('unrelated briefs can return no references', () => {
   assert.deepEqual(retrieveReferences(brief), []);
 });
 
+test('generic portal wording does not retrieve an unrelated learning guide', () => {
+  const onboarding = {
+    title: 'Customer onboarding portals',
+    description: 'Create self-service portals where new customers can complete onboarding, upload documents, and track progress.',
+    audience: 'New customers'
+  };
+  const sources = retrieveReferences(onboarding);
+  assert.ok(sources.some(source => source.documentId === 'onboarding-guide'));
+  assert.ok(sources.every(source => source.documentId !== 'learning-guide'));
+});
+
 test('demo includes retrieved evidence and a retrieval trace', async () => {
   const result = await runPlanningWorkflow(brief, 'demo', undefined, documents);
   assert.equal(result.sources[0].documentId, 'custom-orchard');

@@ -236,6 +236,9 @@ ul { padding-left: 17px; margin: 5px 0 0; }
 .reference-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 7px; }
 .reference-card summary { cursor: pointer; color: #51439b; font-size: 13px; font-weight: 650; }
 .reference-card p { white-space: pre-wrap; font-size: 13px; color: var(--muted); line-height: 1.55; margin-top: 7px; }
+.match-terms { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.match-terms > span:first-child { font-size: 10px; color: var(--muted); font-weight: 650; margin-right: 2px; }
+.match-term { border-radius: 12px; padding: 3px 7px; background: #eeebff; color: #51439b; font-size: 10px; font-weight: 650; }
 .text-button { border: 0; background: transparent; color: #8a4050; padding: 5px 0; font-size: 12px; }
 .source-panel .reference-card { margin-bottom: 7px; }
 @media (max-width: 800px) { .knowledge-grid { grid-template-columns: 1fr; } }

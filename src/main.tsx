@@ -211,7 +211,10 @@ function ResultPanel({ result, busy, sample }: { result: RunResult | null; busy:
         <section className="source-panel" id="plan-sources">
           <div className="section-title"><h3>Retrieved references</h3><span>{result.sources?.length || 0} excerpts</span></div>
           {result.sources?.length ? result.sources.map(source => <details className="reference-card" key={source.id}>
-            <summary>[{source.id}] {source.title} · excerpt {source.chunk}</summary><p>{source.text}</p>
+            <summary>[{source.id}] {source.title} · excerpt {source.chunk}</summary>
+            {source.matchedTerms?.length ? <div className="match-terms"><span>Matched:</span>{source.matchedTerms.map(term =>
+              <span className="match-term" key={term}>{term}</span>)}</div> : null}
+            <p>{source.text}</p>
           </details>) : <p className="muted">No matching references were found for this brief.</p>}
         </section>
         {result.delivery && <div id="plan-schedule"><DeliveryDetails delivery={result.delivery}/></div>}

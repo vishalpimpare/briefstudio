@@ -10,7 +10,7 @@ export type Brief = {
 };
 export type Mode = 'demo' | 'live';
 export type ReferenceDocument = { id: string; title: string; text: string };
-export type RetrievedSource = ReferenceDocument & { documentId: string; chunk: number; score: number };
+export type RetrievedSource = ReferenceDocument & { documentId: string; chunk: number; score: number; matchedTerms: string[] };
 export type RunResult = {
   plan: {
     title: string;
