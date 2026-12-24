@@ -8,11 +8,11 @@ export const referenceNotes = [
   { id: 'learning-guide', title: 'Learning portal guide', text: 'For a learning portal, map the pilot course and define lesson completion. Build lesson browsing and progress tracking. Ask a small learner group to complete a sample lesson and record feedback.' }
 ];
 
-const stop = new Set('the and for with from that this into your will can are our a an to of in on by is it as be or before after'.split(' '));
+const stop = new Set('the and for with from that this into your will can are our a an to of in on by is it as be or before after portal guide'.split(' '));
 function terms(text) {
   return (text.toLowerCase().match(/[a-z0-9]+/g) || [])
-    .filter(word => word.length >= 3 && !stop.has(word))
-    .map(word => word.length > 4 && word.endsWith('s') ? word.slice(0, -1) : word);
+    .map(word => word.length > 4 && word.endsWith('s') ? word.slice(0, -1) : word)
+    .filter(word => word.length >= 3 && !stop.has(word));
 }
 
 function chunks(text) {
@@ -33,7 +33,8 @@ export function retrieveReferences(brief, custom = []) {
       const bodyTerms = new Set(terms(text));
       let score = 0;
       for (const term of query) score += (titleTerms.has(term) ? 2 : 0) + (bodyTerms.has(term) ? 1 : 0);
-      return { documentId: doc.id, title: doc.title, text, chunk: index + 1, score };
+      const matchedTerms = [...query].filter(term => titleTerms.has(term) || bodyTerms.has(term));
+      return { documentId: doc.id, title: doc.title, text, chunk: index + 1, score, matchedTerms };
     }));
   const counts = new Map();
   return candidates.filter(item => item.score >= 3)
