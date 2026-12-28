@@ -24,7 +24,7 @@ The delivery schedule allocates working days across three phases and reserves 20
 
 ## What makes it an agentic project?
 
-The graph classifies the brief, drafts a plan and checks its structure. If the review finds gaps, the graph routes the plan through one refinement and checks again. It then returns the plan and the execution trace. In live mode a LangChain agent can call a local planning guide tool and produce structured output. The review is a set of rules and does not judge whether the plan is factually correct.
+The graph classifies the brief, drafts a plan and checks its structure. If the review finds gaps, the graph routes the plan through one refinement and checks again. It then returns the plan and the execution trace. In live mode a LangChain agent can call a local planning guide tool and produce structured output. The review checks that cited source IDs appeared in retrieval. It cannot decide whether a cited passage truly supports a statement or whether the plan is factually correct.
 
 Demo mode runs locally with deterministic templates. It does not call a model and does not require an API key. The example deliberately leaves outcomes blank in the draft so the refinement path is visible.
 
@@ -102,7 +102,7 @@ The workflow in `.github/workflows/pages.yml` builds the browser demo and deploy
 
 ## Limitations
 
-Demo plans use templates and are not tailored by an LLM. Live output may be inaccurate and needs human review. The review checks structure only. History is local to the browser, not shared across devices. The live integration requires a provider account and has not been exercised without a key.
+Demo plans use templates and are not tailored by an LLM. Live output may be inaccurate and needs human review. The review checks structure and citation IDs, but cannot verify factual accuracy or whether cited passages support each statement. History is local to the browser, not shared across devices. The live integration requires a provider account and has not been exercised without a key.
 
 ## Portfolio walkthrough
 

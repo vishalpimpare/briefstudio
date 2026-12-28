@@ -66,7 +66,7 @@ function demoDraft(brief, category) {
   };
 }
 
-function review(plan) {
+function review(plan, sources = []) {
   const issues = [];
   if (!plan.title.trim() || !plan.summary.trim()) issues.push('Add a title and summary.');
   if (plan.milestones.length !== 3) issues.push('Provide exactly three milestones.');
@@ -76,6 +76,20 @@ function review(plan) {
     if (!item.outcome.trim()) issues.push('Add an outcome to milestone ' + (index + 1) + '.');
   });
   if (!plan.risks.some(risk => risk.trim())) issues.push('Add at least one risk.');
+  const sourceIds = new Set(sources.map(source => source.id));
+  const planText = [
+    plan.title,
+    plan.summary,
+    ...plan.milestones.flatMap(item => [item.title, ...item.tasks, item.outcome]),
+    ...plan.risks
+  ].join(' ');
+  const unknownCitations = [...new Set(
+    [...planText.matchAll(/\[(S\d+)\]/g)].map(match => match[1]).filter(id => !sourceIds.has(id))
+  )];
+  if (unknownCitations.length) {
+    issues.push('Replace source citations that were not retrieved: ' +
+      unknownCitations.map(id => '[' + id + ']').join(', ') + '.');
+  }
   return issues;
 }
 
@@ -111,8 +125,8 @@ export async function runPlanningWorkflow(brief, mode = 'demo', modelPlan, docum
       return event(state, 'Draft', 'Created a first delivery plan.', { plan });
     })
     .addNode('review', state => {
-      const issues = review(state.plan);
-      return event(state, 'Review', issues.length ? issues.join(' ') : 'All structural checks passed.', { issues });
+      const issues = review(state.plan, state.sources);
+      return event(state, 'Review', issues.length ? issues.join(' ') : 'All plan and citation checks passed.', { issues });
     })
     .addNode('refine', async state => {
       const plan = state.mode === 'live'
