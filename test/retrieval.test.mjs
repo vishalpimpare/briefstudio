@@ -13,6 +13,18 @@ const documents = [{
   text: 'Orchard irrigation scheduling must account for soil moisture readings. Growers review the weekly irrigation schedule before watering.'
 }];
 
+function makePlan(summary) {
+  return {
+    title: 'Orchard delivery plan', summary,
+    milestones: [1, 2, 3].map(n => ({
+      title: 'Phase ' + n,
+      tasks: ['Review readings', 'Confirm schedule'],
+      outcome: 'Growers approve the schedule.'
+    })),
+    risks: ['Readings may be incomplete.']
+  };
+}
+
 test('retrieval ranks relevant custom excerpts and labels sources', () => {
   const sources = retrieveReferences(brief, documents);
   assert.equal(sources[0].documentId, 'custom-orchard');
@@ -60,4 +72,26 @@ test('live drafting and refinement receive the same retrieved excerpts', async (
   assert.equal(calls.length, 2);
   assert.deepEqual(calls[0], calls[1]);
   assert.deepEqual(result.issues, []);
+});
+
+test('live review refines citations that do not match retrieved source IDs', async () => {
+  const calls = [];
+  const model = async (_brief, _category, previous, issues, sources) => {
+    calls.push({ previous, issues, sources });
+    return makePlan(previous
+      ? 'Pilot irrigation scheduling with source [S1].'
+      : 'Pilot irrigation scheduling with source [S9].');
+  };
+  const result = await runPlanningWorkflow(brief, 'live', model, documents);
+  assert.equal(calls.length, 2);
+  assert.match(calls[1].issues[0], /\[S9\]/);
+  assert.match(result.plan.summary, /\[S1\]/);
+  assert.deepEqual(result.issues, []);
+});
+
+test('a citation still missing after refinement remains in review issues', async () => {
+  const model = async () => makePlan('Pilot irrigation scheduling with source [S9].');
+  const result = await runPlanningWorkflow(brief, 'live', model, documents);
+  assert.ok(result.issues.some(issue => issue.includes('[S9]')));
+  assert.ok(result.trace.some(step => step.name === 'Review' && step.detail.includes('[S9]')));
 });
