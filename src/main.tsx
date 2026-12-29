@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import type { FormEvent } from 'react';
 import { BrandMark, Icon } from './Icons';
 import { samples } from './types';
-import type { Brief, Mode, RunResult, SavedRun, ReferenceDocument } from './types';
+import type { Brief, Mode, RunResult, SavedRun, ReferenceDocument, RetrievedSource } from './types';
 import { browserDemo, downloadPlan, generatePlan, getConfig } from './api';
 import { DeliveryDetails } from './DeliveryDetails';
 import { TemplatesPage } from './TemplatesPage';
@@ -11,6 +11,7 @@ import { hasSeenTour, WorkspaceTour } from './WorkspaceTour';
 import { RolePortal } from './RolePortal';
 import { KnowledgePage } from './KnowledgePage';
 import { templates } from '../shared/templates.mjs';
+import { splitSourceCitations } from '../shared/citations.mjs';
 import './styles.css';
 
 type Page = 'studio' | 'templates' | 'knowledge' | 'history' | 'guide' | 'admin' | 'client';
@@ -172,8 +173,25 @@ function BriefForm({ brief, setBrief, mode, setMode, liveEnabled, busy, onRun, h
   </section>;
 }
 
+function openSource(sourceId: string) {
+  const source = document.getElementById('reference-' + sourceId) as HTMLDetailsElement | null;
+  if (!source) return;
+  source.open = true;
+  source.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  source.querySelector('summary')?.focus({ preventScroll: true });
+}
+
+function CitationText({ text, sources }: { text: string; sources: RetrievedSource[] }) {
+  const validIds = new Set(sources.map(source => source.id));
+  return <>{splitSourceCitations(text, validIds).map((part, index) => part.sourceId
+    ? <button type="button" className="citation-link" key={index} aria-label={'Open source ' + part.sourceId}
+        onClick={() => openSource(part.sourceId!)}>{part.text}</button>
+    : <span key={index}>{part.text}</span>)}</>;
+}
+
 function ResultPanel({ result, busy, sample }: { result: RunResult | null; busy: boolean; sample: boolean }) {
   const [tab, setTab] = useState<'plan' | 'trace'>('plan');
+  const sources = result?.sources || [];
   function jumpTo(section: string) {
     document.getElementById(section)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -195,22 +213,24 @@ function ResultPanel({ result, busy, sample }: { result: RunResult | null; busy:
           <button onClick={() => jumpTo('plan-sources')}>References</button>
         </div>
         <div className="plan-summary" id="plan-overview"><div className="mini-label">PROJECT OVERVIEW</div>
-          <h3>{result.plan.title}</h3><p>{result.plan.summary}</p>
+          <h3><CitationText text={result.plan.title} sources={sources}/></h3>
+          <p><CitationText text={result.plan.summary} sources={sources}/></p>
         </div>
         <div className="section-title"><h3>Milestones</h3><span>{result.plan.milestones.length} stages</span></div>
         <div className="milestones">{result.plan.milestones.map((item, index) =>
           <article className="milestone" key={index}>
             <span className="number">{String(index + 1).padStart(2, '0')}</span>
-            <div><h4>{item.title}</h4><ul>{item.tasks.map((task, i) => <li key={i}>{task}</li>)}</ul>
-              {item.outcome && <div className="outcome"><Icon name="check" size={14}/><span>{item.outcome}</span></div>}
+            <div><h4><CitationText text={item.title} sources={sources}/></h4>
+              <ul>{item.tasks.map((task, i) => <li key={i}><CitationText text={task} sources={sources}/></li>)}</ul>
+              {item.outcome && <div className="outcome"><Icon name="check" size={14}/><span><CitationText text={item.outcome} sources={sources}/></span></div>}
             </div>
           </article>)}</div>
         <div className="risk-box"><div><Icon name="alert" size={17}/><strong>Risks to watch</strong></div>
-          <ul>{(result.delivery?.risks || result.plan.risks).map((risk, i) => <li key={i}>{risk}</li>)}</ul>
+          <ul>{(result.delivery?.risks || result.plan.risks).map((risk, i) => <li key={i}><CitationText text={risk} sources={sources}/></li>)}</ul>
         </div>
         <section className="source-panel" id="plan-sources">
           <div className="section-title"><h3>Retrieved references</h3><span>{result.sources?.length || 0} excerpts</span></div>
-          {result.sources?.length ? result.sources.map(source => <details className="reference-card" key={source.id}>
+          {sources.length ? sources.map(source => <details className="reference-card" id={'reference-' + source.id} key={source.id}>
             <summary>[{source.id}] {source.title} · excerpt {source.chunk}</summary>
             {source.matchedTerms?.length ? <div className="match-terms"><span>Matched:</span>{source.matchedTerms.map(term =>
               <span className="match-term" key={term}>{term}</span>)}</div> : null}
