@@ -33,6 +33,24 @@ test('retrieval ranks relevant custom excerpts and labels sources', () => {
   assert.deepEqual(sources, retrieveReferences(brief, documents));
 });
 
+test('plural words ending in ies match singular words in a custom note', () => {
+  const policyBrief = {
+    title: 'Delivery policies',
+    description: 'Review the delivery policies.',
+    audience: ''
+  };
+  const policyNotes = [{
+    id: 'delivery-policy',
+    title: 'Delivery policy',
+    text: 'Confirm delivery policy details before approving an order.'
+  }];
+
+  const sources = retrieveReferences(policyBrief, policyNotes);
+
+  assert.equal(sources[0].documentId, 'delivery-policy');
+  assert.ok(sources[0].matchedTerms.includes('policy'));
+});
+
 test('unrelated briefs can return no references', () => {
   assert.deepEqual(retrieveReferences(brief), []);
 });
