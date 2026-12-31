@@ -11,7 +11,10 @@ export const referenceNotes = [
 const stop = new Set('the and for with from that this into your will can are our a an to of in on by is it as be or before after portal guide'.split(' '));
 function terms(text) {
   return (text.toLowerCase().match(/[a-z0-9]+/g) || [])
-    .map(word => word.length > 4 && word.endsWith('s') ? word.slice(0, -1) : word)
+    .map(word => {
+      if (word.length > 4 && word.endsWith('ies')) return word.slice(0, -3) + 'y';
+      return word.length > 4 && word.endsWith('s') ? word.slice(0, -1) : word;
+    })
     .filter(word => word.length >= 3 && !stop.has(word));
 }
 
